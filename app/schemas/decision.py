@@ -25,6 +25,9 @@ class DecisionTemplate(BaseModel):
     state: str
     questions: dict[str, Any]
     sample_images: list[str] | None = None
+    # 1-based PDF page numbers of sample_images, in the same order.
+    sample_pages: list[int] | None = None
+    sample_pdf_name: str | None = None
 
 
 class DecisionTemplatesConfigFile(BaseModel):

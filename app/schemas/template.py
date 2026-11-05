@@ -11,3 +11,6 @@ class PromptTemplate(BaseModel):
     default_variables: dict[str, str] = Field(default_factory=dict)
     sample_image_url: str | None = None
     sample_images: list[str] | None = None
+    # 1-based PDF page numbers of sample_images, in the same order.
+    sample_pages: list[int] | None = None
+    sample_pdf_name: str | None = None

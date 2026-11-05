@@ -2,7 +2,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from app.schemas.benchmark import BenchmarkParameters
+from app.schemas.benchmark import BenchmarkParameters, ReasoningEffort
 
 
 class ToolCallBenchmarkDatasetConfig(BaseModel):
@@ -24,6 +24,7 @@ class ToolCallBenchmarkRequest(BaseModel):
     concurrency_limit: int = Field(default=4, ge=1, le=16)
     dataset: ToolCallBenchmarkDatasetConfig
     enable_thinking: bool = False
+    reasoning_effort: ReasoningEffort | None = None
 
 
 class ToolCallSampleResult(BaseModel):

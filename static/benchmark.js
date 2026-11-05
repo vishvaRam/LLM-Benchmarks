@@ -23,6 +23,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const thinkingBudget = document.getElementById("thinkingBudget");
   const streamToggle = document.getElementById("streamToggle");
   const thinkingToggle = document.getElementById("thinkingToggle");
+  const reasoningEffort = document.getElementById("reasoningEffort");
 
   const runBtn = document.getElementById("runBtn");
   const btnSpinner = document.getElementById("btnSpinner");
@@ -52,11 +53,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // PDF controls & State
   let currentImages = []; // Array of base64 data URIs
-  let activePdfFile = null;
   const pdfOptionsContainer = document.getElementById("pdfOptionsContainer");
-  const pdfLimitWrapper = document.getElementById("pdfLimitWrapper");
-  const pdfPageLimit = document.getElementById("pdfPageLimit");
-  const pdfModeRadios = document.querySelectorAll('input[name="pdfMode"]');
 
   // Template Modal Elements
   const templateModal = document.getElementById("templateModal");
@@ -69,6 +66,28 @@ document.addEventListener("DOMContentLoaded", () => {
 
   let activeEndpoints = [];
   let selectedTemplateId = null;
+  let editingEndpointId = null;
+  let editingTemplateId = null;
+
+  const CHIP_IDLE_CLASS =
+    "text-xs bg-surface-700 hover:bg-surface-600 border border-surface-600 px-2.5 py-1 rounded text-slate-300 transition";
+  const CHIP_ACTIVE_CLASS =
+    "text-xs bg-emerald-600 hover:bg-emerald-500 border border-emerald-400 px-2.5 py-1 rounded text-white font-semibold shadow transition";
+
+  // Highlights the active preset chip; the badge stays a plain "Preset Loaded" marker.
+  function markActiveTemplate(id) {
+    document.querySelectorAll("#templateChips [data-template-id]").forEach((el) => {
+      const isActive = el.dataset.templateId === id;
+      el.className = isActive ? CHIP_ACTIVE_CLASS : CHIP_IDLE_CLASS;
+      el.setAttribute("aria-pressed", String(isActive));
+    });
+
+    if (id) {
+      templateBadge.classList.remove("hidden");
+    } else {
+      templateBadge.classList.add("hidden");
+    }
+  }
 
   // Template Sample Media Attachment Elements
   let tplAttachedImages = [];
@@ -110,8 +129,6 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  const pdfDpiSelect = document.getElementById("pdfDpiSelect");
-
   if (rightPanel) {
     rightPanel.scrollTop = rightPanel.scrollHeight;
   }
@@ -142,129 +159,186 @@ document.addEventListener("DOMContentLoaded", () => {
     imagePreviewContainer.classList.add("flex");
   }
 
-  // --- PDF Segmented Radio & Limits ---
-  pdfModeRadios.forEach((radio) => {
-    radio.addEventListener("change", async (e) => {
-      if (e.target.value === "limit") {
-        if (pdfLimitWrapper) {
-          pdfLimitWrapper.classList.remove("hidden");
-          pdfLimitWrapper.classList.add("flex");
-        }
-      } else {
-        if (pdfLimitWrapper) {
-          pdfLimitWrapper.classList.add("hidden");
-          pdfLimitWrapper.classList.remove("flex");
-        }
+  // --- PDF page picker (upload once, choose a From/To page range) ---
+  let activeFileName = "";
+  const mainPdfPicker = createPdfPicker({
+    root: pdfOptionsContainer,
+    fileInput: imageFileInput,
+    endpoint: "/benchmark/process-pdf",
+    accent: "emerald",
+    onChange: (pages) => {
+      // The picker already shows the rendered pages, so the preview strip stays
+      // for images only — opening it here duplicated the same page twice.
+      const pickedPdf = Boolean(imageFileInput.files?.[0]);
+      if (pickedPdf) {
+        imagePreviewContainer.classList.add("hidden");
+        imagePreviewContainer.classList.remove("flex");
+        if (pageCountBadge) pageCountBadge.classList.add("hidden");
+        clearImageBtn.classList.remove("hidden");
+        uploadLabel.textContent = "Change PDF";
       }
-      if (activePdfFile) await convertPdf(activePdfFile);
-    });
+    },
   });
-
-  if (pdfPageLimit) {
-    pdfPageLimit.addEventListener("input", async () => {
-      if (activePdfFile) await convertPdf(activePdfFile);
-    });
-  }
-
-  if (pdfDpiSelect) {
-    pdfDpiSelect.addEventListener("change", async () => {
-      if (activePdfFile) await convertPdf(activePdfFile);
-    });
-  }
-
-  async function convertPdf(file) {
-    const mode =
-      document.querySelector('input[name="pdfMode"]:checked')?.value || "first";
-    const limit = parseInt(pdfPageLimit?.value) || 1;
-    const dpi = parseInt(pdfDpiSelect?.value) || 250;
-
-    const formData = new FormData();
-    formData.append("file", file);
-    formData.append("page_mode", mode);
-    formData.append("page_limit", limit);
-    formData.append("dpi", dpi);
-
-    imageMeta.textContent = "Processing PDF pages with PyMuPDF...";
-    imagePreviewContainer.classList.remove("hidden");
-    imagePreviewContainer.classList.add("flex");
-
-    try {
-      const res = await fetch("/benchmark/process-pdf", {
-        method: "POST",
-        body: formData,
-      });
-
-      if (!res.ok) {
-        throw new Error(`Server returned ${res.status}`);
-      }
-
-      const data = await res.json();
-      currentImages = data.images || [];
-
-      if (currentImages.length > 0) {
-        imageMeta.textContent = `${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
-        if (pageCountBadge) {
-          pageCountBadge.textContent = `${currentImages.length} page${currentImages.length > 1 ? "s" : ""} rendered`;
-          pageCountBadge.classList.remove("hidden");
-        }
-        renderThumbnails(currentImages);
-      }
-    } catch (err) {
-      imageMeta.textContent = `PDF error: ${err.message}`;
-    }
-  }
 
   // --- Template Modal Open / Close & Fresh Loading ---
   if (openTemplateModalBtn) {
     openTemplateModalBtn.onclick = async () => {
       templateModal.classList.remove("hidden");
+      exitTemplateEdit();
       await loadTemplates();
     };
   }
   if (closeTemplateModalBtn) {
-    closeTemplateModalBtn.onclick = () => templateModal.classList.add("hidden");
+    closeTemplateModalBtn.onclick = () => {
+      templateModal.classList.add("hidden");
+      exitTemplateEdit();
+    };
   }
 
-  // --- Template Attachment Handling ---
+  // --- Preset edit mode ---
+  const templateModalTitle = document.getElementById("templateModalTitle");
+  const cancelTplEditBtn = document.getElementById("cancelTplEditBtn");
+  const cancelTplEditBtn2 = document.getElementById("cancelTplEditBtn2");
+  const tplEditBanner = document.getElementById("tplEditBanner");
+  let tplAllTemplates = [];
+
+  function clearTemplateForm() {
+    document.getElementById("tplName").value = "";
+    document.getElementById("tplCategory").value = "";
+    document.getElementById("tplSystemPrompt").value = "";
+    document.getElementById("tplTemplate").value = "";
+    resetTplMedia();
+  }
+
+  function exitTemplateEdit() {
+    editingTemplateId = null;
+    if (tplEditBanner) tplEditBanner.classList.add("hidden");
+    if (cancelTplEditBtn2) cancelTplEditBtn2.classList.add("hidden");
+    if (templateModalTitle) templateModalTitle.textContent = "Manage Presets (JSON)";
+    if (saveTemplateBtn) saveTemplateBtn.textContent = "Save to data/templates.json";
+    clearTemplateForm();
+  }
+
+  // Built-in presets live in code, so only their wording can be overridden by a
+  // user copy in templates.json; their sample media stays read-only.
+  const BUILTIN_PRESET_IDS = [
+    "vlm_cat_detection",
+    "vlm_spatial_reasoning",
+    "vlm_multilingual_ocr",
+    "vlm_document_summary",
+    "vlm_data_extraction",
+    "vlm_security_audit",
+    "hard_math",
+    "html_page",
+    "system_design",
+    "long_form_guide",
+  ];
+
+  function presetSampleMedia(t) {
+    return t.sample_images || (t.sample_image_url ? [t.sample_image_url] : []);
+  }
+
+  function editTemplate(templateId) {
+    const t = tplAllTemplates.find((item) => item.id === templateId);
+    if (!t) return;
+
+    const isBuiltin = BUILTIN_PRESET_IDS.includes(t.id);
+    editingTemplateId = t.id;
+
+    document.getElementById("tplName").value = t.name || t.id;
+    document.getElementById("tplCategory").value = t.category || "";
+    document.getElementById("tplSystemPrompt").value = t.system_prompt || "";
+    document.getElementById("tplTemplate").value = t.template || "";
+
+    resetTplMedia();
+    if (!isBuiltin) {
+      tplAttachedImages = presetSampleMedia(t).slice();
+      tplSelectedPages = (t.sample_pages || []).slice();
+      tplSelectedPdfName = t.sample_pdf_name || null;
+      if (tplAttachedImages.length > 0) {
+        // Show the stored sample in the picker grid, pages and all.
+        tplPdfPicker.setSelection(tplAttachedImages, tplSelectedPages);
+        tplMediaMeta.textContent = tplSelectedPages.length
+          ? `PDF sample: ${tplSelectedPdfName || "file"} — pages ${tplSelectedPages.join(", ")}`
+          : `${tplAttachedImages.length} sample page(s) stored`;
+        tplMediaPreview.classList.remove("hidden");
+        tplClearMediaBtn.classList.remove("hidden");
+      }
+    }
+
+    if (tplEditBanner) tplEditBanner.classList.remove("hidden");
+    if (document.getElementById("tplEditBannerText")) {
+      document.getElementById("tplEditBannerText").textContent = isBuiltin
+        ? `Editing default preset: ${t.name} (saved as your own copy)`
+        : `Editing: ${t.name}`;
+    }
+    if (cancelTplEditBtn2) cancelTplEditBtn2.classList.remove("hidden");
+    if (templateModalTitle) templateModalTitle.textContent = "Edit Preset";
+    if (saveTemplateBtn) saveTemplateBtn.textContent = "Update preset";
+    templateModal.classList.remove("hidden");
+  }
+
+  [cancelTplEditBtn, cancelTplEditBtn2].forEach((btn) => {
+    btn?.addEventListener("click", exitTemplateEdit);
+  });
+
+  // --- Template Attachment Handling (preset samples: images or multi-page PDF) ---
+  // Pages chosen for the preset's PDF sample; persisted so the run page can
+  // show the same page numbers instead of only the rendered images.
+  let tplSelectedPages = [];
+  let tplSelectedPdfName = null;
+
+  const tplPdfPicker = createPdfPicker({
+    root: document.getElementById("tplPdfContainer"),
+    fileInput: tplFileInput,
+    endpoint: "/benchmark/process-pdf",
+    accent: "emerald",
+    onChange: (pages) => {
+      tplAttachedImages = tplPdfPicker.getChosenImages();
+      const pickedPdf = Boolean(tplFileInput.files?.[0]);
+      if (pickedPdf && pages.length > 0) {
+        tplSelectedPages = pages.slice();
+        tplSelectedPdfName = tplFileInput.files[0]?.name || tplSelectedPdfName;
+        tplMediaMeta.textContent = `PDF sample: ${tplSelectedPdfName || "file"} — pages ${pages.join(", ")}`;
+        tplMediaPreview.classList.remove("hidden");
+        tplClearMediaBtn.classList.remove("hidden");
+      } else if (pickedPdf) {
+        tplSelectedPages = [];
+        tplMediaMeta.textContent = "PDF sample: no pages selected";
+        tplClearMediaBtn.classList.add("hidden");
+      }
+    },
+  });
+
   if (tplFileInput) {
-    tplFileInput.addEventListener("change", async (e) => {
+    tplFileInput.addEventListener("change", (e) => {
       const file = e.target.files[0];
       if (!file) return;
 
-      if (
+      const isPdf =
         file.type === "application/pdf" ||
-        file.name.toLowerCase().endsWith(".pdf")
-      ) {
-        const formData = new FormData();
-        formData.append("file", file);
-        formData.append("page_mode", "first");
-        formData.append("page_limit", 1);
-
-        tplMediaMeta.textContent = "Processing PDF sample...";
+        file.name.toLowerCase().endsWith(".pdf");
+      if (isPdf) {
+        // Picker handles rendering and page selection.
+        tplImageUrl.value = "";
+        tplAttachedImages = [];
+        tplSelectedPages = [];
+        tplSelectedPdfName = file.name;
         tplMediaPreview.classList.remove("hidden");
-
-        try {
-          const res = await fetch("/benchmark/process-pdf", {
-            method: "POST",
-            body: formData,
-          });
-          const data = await res.json();
-          tplAttachedImages = data.images || [];
-          tplMediaMeta.textContent = `PDF attached: ${file.name} (${tplAttachedImages.length} page)`;
-          tplClearMediaBtn.classList.remove("hidden");
-        } catch (err) {
-          tplMediaMeta.textContent = `PDF error: ${err.message}`;
-        }
-      } else {
-        const reader = new FileReader();
-        reader.onload = (event) => {
-          tplAttachedImages = [event.target.result];
-          tplMediaMeta.textContent = `Image attached: ${file.name}`;
-          tplMediaPreview.classList.remove("hidden");
-          tplClearMediaBtn.classList.remove("hidden");
-        };
-        reader.readAsDataURL(file);
+        return;
       }
+
+      tplPdfPicker.reset();
+      tplSelectedPages = [];
+      tplSelectedPdfName = null;
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        tplAttachedImages = [event.target.result];
+        tplMediaMeta.textContent = `Image attached: ${file.name}`;
+        tplMediaPreview.classList.remove("hidden");
+        tplClearMediaBtn.classList.remove("hidden");
+      };
+      reader.readAsDataURL(file);
     });
   }
 
@@ -272,6 +346,9 @@ document.addEventListener("DOMContentLoaded", () => {
     tplImageUrl.addEventListener("input", () => {
       const val = tplImageUrl.value.trim();
       if (val) {
+        tplPdfPicker.reset();
+        tplSelectedPages = [];
+        tplSelectedPdfName = null;
         tplAttachedImages = [val];
         tplMediaMeta.textContent = "Image URL linked";
         tplMediaPreview.classList.remove("hidden");
@@ -289,7 +366,10 @@ document.addEventListener("DOMContentLoaded", () => {
   function resetTplMedia() {
     if (tplFileInput) tplFileInput.value = "";
     if (tplImageUrl) tplImageUrl.value = "";
+    tplPdfPicker.reset();
     tplAttachedImages = [];
+    tplSelectedPages = [];
+    tplSelectedPdfName = null;
     if (tplMediaPreview) tplMediaPreview.classList.add("hidden");
     if (tplClearMediaBtn) tplClearMediaBtn.classList.add("hidden");
   }
@@ -304,12 +384,23 @@ document.addEventListener("DOMContentLoaded", () => {
       templates.forEach((t) => {
         const btn = document.createElement("button");
         btn.type = "button";
-        btn.className =
-          "text-xs bg-surface-700 hover:bg-surface-600 border border-surface-600 px-2.5 py-1 rounded text-slate-300 transition";
+        btn.dataset.templateId = t.id;
         btn.textContent = t.name;
         btn.onclick = () => selectTemplate(t);
         templateChips.appendChild(btn);
       });
+
+      // Keep the highlight in sync after a reload (e.g. a saved preset) or deletion.
+      if (selectedTemplateId) {
+        const stillExists = templates.some((t) => t.id === selectedTemplateId);
+        markActiveTemplate(stillExists ? selectedTemplateId : null);
+        if (!stillExists) {
+          selectedTemplateId = null;
+          systemPrompt.value = "";
+        }
+      } else {
+        markActiveTemplate(null);
+      }
 
       renderModalTemplateList(templates);
     } catch (err) {
@@ -323,26 +414,16 @@ document.addEventListener("DOMContentLoaded", () => {
     modalTemplatesList.innerHTML = "";
 
     if (!templates || templates.length === 0) {
+      tplAllTemplates = templates || [];
       modalTemplatesList.innerHTML =
         '<span class="text-xs text-slate-500">No presets found.</span>';
       return;
     }
 
-    const BUILTIN_IDS = [
-      "vlm_cat_detection",
-      "vlm_spatial_reasoning",
-      "vlm_multilingual_ocr",
-      "vlm_document_summary",
-      "vlm_data_extraction",
-      "vlm_security_audit",
-      "hard_math",
-      "html_page",
-      "system_design",
-      "long_form_guide",
-    ];
+    tplAllTemplates = templates;
 
     templates.forEach((t) => {
-      const isUserPreset = !BUILTIN_IDS.includes(t.id);
+      const isUserPreset = !BUILTIN_PRESET_IDS.includes(t.id);
       const row = document.createElement("div");
       row.className =
         "flex items-center justify-between bg-surface-900 border border-surface-700 px-3 py-2 rounded text-xs";
@@ -353,17 +434,27 @@ document.addEventListener("DOMContentLoaded", () => {
           <span class="text-slate-500 font-mono text-[10px]">(${t.category || "Custom"})</span>
           ${t.sample_images?.length || t.sample_image_url ? '<span class="text-[9px] bg-emerald-950 text-emerald-400 border border-emerald-800 px-1 rounded">media</span>' : ""}
         </div>
-        ${
-          isUserPreset
-            ? `
-          <button data-id="${t.id}" class="delete-tpl-btn text-slate-400 hover:text-red-400 transition font-bold text-base px-1.5 leading-none" title="Delete custom preset">&times;</button>
-        `
-            : `
-          <span class="text-[10px] text-slate-600 font-mono">default</span>
-        `
-        }
+        <div class="flex items-center gap-1 shrink-0">
+          <button data-id="${t.id}" class="edit-tpl-btn text-slate-400 hover:text-emerald-400 transition px-1" title="Edit preset">Edit</button>
+          ${
+            isUserPreset
+              ? `
+            <button data-id="${t.id}" class="delete-tpl-btn text-slate-400 hover:text-red-400 transition font-bold text-base px-1.5 leading-none" title="Delete custom preset">&times;</button>
+          `
+              : `
+            <span class="text-[10px] text-slate-600 font-mono">default</span>
+          `
+          }
+        </div>
       `;
       modalTemplatesList.appendChild(row);
+    });
+
+    modalTemplatesList.querySelectorAll(".edit-tpl-btn").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        editTemplate(e.currentTarget.getAttribute("data-id"));
+      });
     });
 
     modalTemplatesList.querySelectorAll(".delete-tpl-btn").forEach((btn) => {
@@ -378,6 +469,7 @@ document.addEventListener("DOMContentLoaded", () => {
             method: "DELETE",
           });
           if (res.ok) {
+            if (editingTemplateId === id) exitTemplateEdit();
             await loadTemplates();
           } else {
             const err = await res.json();
@@ -404,13 +496,27 @@ document.addEventListener("DOMContentLoaded", () => {
         return alert("Display Name and Template prompt are required.");
       }
 
-      // Auto-generate slug from Display Name
-      const id =
-        name
-          .toLowerCase()
-          .replace(/[^a-z0-9_-]/g, "_")
-          .replace(/_+/g, "_")
-          .replace(/^_+|_+$/g, "") || `tpl_${Date.now()}`;
+      // Editing keeps the stored id so the preset is updated, not duplicated.
+      let id = editingTemplateId;
+      if (!id) {
+        id =
+          name
+            .toLowerCase()
+            .replace(/[^a-z0-9_-]/g, "_")
+            .replace(/_+/g, "_")
+            .replace(/^_+|_+$/g, "") || `tpl_${Date.now()}`;
+
+        const clash = tplAllTemplates.find((item) => item.id === id);
+        if (clash) {
+          return alert(
+            `A preset with the id "${id}" already exists. Open it with Edit to change it, or pick a different display name.`,
+          );
+        }
+      }
+
+      const existing = editingTemplateId
+        ? tplAllTemplates.find((item) => item.id === editingTemplateId)
+        : null;
 
       const payload = {
         id,
@@ -420,7 +526,10 @@ document.addEventListener("DOMContentLoaded", () => {
         template,
         sample_image_url: tplAttachedImages[0] || null,
         sample_images: tplAttachedImages.length > 0 ? tplAttachedImages : null,
-        default_variables: {},
+        // Only a PDF sample has page numbers; kept in the same order as the images.
+        sample_pages: tplSelectedPages.length > 0 ? tplSelectedPages.slice() : null,
+        sample_pdf_name: tplSelectedPages.length > 0 ? tplSelectedPdfName : null,
+        default_variables: existing?.default_variables || {},
       };
 
       const res = await fetch("/templates/", {
@@ -430,11 +539,7 @@ document.addEventListener("DOMContentLoaded", () => {
       });
 
       if (res.ok) {
-        document.getElementById("tplName").value = "";
-        document.getElementById("tplCategory").value = "";
-        document.getElementById("tplSystemPrompt").value = "";
-        document.getElementById("tplTemplate").value = "";
-        resetTplMedia();
+        exitTemplateEdit();
         templateModal.classList.add("hidden");
         await loadTemplates();
       } else {
@@ -457,25 +562,26 @@ document.addEventListener("DOMContentLoaded", () => {
     const mediaList =
       t.sample_images || (t.sample_image_url ? [t.sample_image_url] : []);
     if (mediaList.length > 0) {
-      currentImages = mediaList;
+      // Show the stored pages (and their original page numbers) in the picker grid.
+      currentImages = mediaList.slice();
+      mainPdfPicker.setSelection(mediaList, t.sample_pages || []);
       imageUrl.value = mediaList[0];
-      imageMeta.textContent = `Preset media: ${t.name}`;
-      if (pageCountBadge) {
-        pageCountBadge.textContent = `${mediaList.length} page(s)`;
-        pageCountBadge.classList.remove("hidden");
-      }
-      renderThumbnails(currentImages);
+      if (pageCountBadge) pageCountBadge.classList.add("hidden");
+      imagePreviewContainer.classList.add("hidden");
+      imagePreviewContainer.classList.remove("flex");
       clearImageBtn.classList.remove("hidden");
+      uploadLabel.textContent = "Upload Image or PDF";
     } else {
       resetImageInputs();
     }
 
-    templateBadge.classList.remove("hidden");
+    markActiveTemplate(t.id);
   }
 
   promptInput.addEventListener("input", () => {
+    if (!selectedTemplateId) return;
     selectedTemplateId = null;
-    templateBadge.classList.add("hidden");
+    markActiveTemplate(null);
   });
 
   // --- Main Playground File Input (Image / PDF) ---
@@ -483,44 +589,44 @@ document.addEventListener("DOMContentLoaded", () => {
     const file = e.target.files[0];
     if (!file) return;
 
+    activeFileName = file.name;
+
     if (
       file.type === "application/pdf" ||
       file.name.toLowerCase().endsWith(".pdf")
     ) {
-      activePdfFile = file;
+      // The shared picker owns PDF rendering, page ticking and thumbnails.
       imageUrl.value = "";
-      if (pdfOptionsContainer) pdfOptionsContainer.classList.remove("hidden");
+      currentImages = [];
       uploadLabel.textContent = "Change PDF";
-      clearImageBtn.classList.remove("hidden");
-      convertPdf(file);
-    } else {
-      activePdfFile = null;
-      if (pdfOptionsContainer) pdfOptionsContainer.classList.add("hidden");
-      if (pageCountBadge) pageCountBadge.classList.add("hidden");
-      uploadLabel.textContent = "Change Image";
-
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        const base64Data = event.target.result;
-        imageUrl.value = base64Data;
-        currentImages = [base64Data];
-        imageMeta.textContent = `${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
-        renderThumbnails(currentImages);
-        clearImageBtn.classList.remove("hidden");
-      };
-      reader.readAsDataURL(file);
+      return;
     }
+
+    mainPdfPicker.reset();
+    if (pageCountBadge) pageCountBadge.classList.add("hidden");
+    uploadLabel.textContent = "Change Image";
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const base64Data = event.target.result;
+      imageUrl.value = base64Data;
+      currentImages = [base64Data];
+      imageMeta.textContent = `${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+      mainPdfPicker.setSelection(currentImages, [], file.name);
+      clearImageBtn.classList.remove("hidden");
+    };
+    reader.readAsDataURL(file);
   });
 
   imageUrl.addEventListener("input", () => {
     const val = imageUrl.value.trim();
     if (val) {
-      activePdfFile = null;
-      if (pdfOptionsContainer) pdfOptionsContainer.classList.add("hidden");
+      mainPdfPicker.reset();
+      activeFileName = "";
       if (pageCountBadge) pageCountBadge.classList.add("hidden");
       currentImages = [val];
       imageMeta.textContent = "Image URL linked";
-      renderThumbnails(currentImages);
+      mainPdfPicker.setSelection(currentImages, [], "From the image URL");
       clearImageBtn.classList.remove("hidden");
     } else {
       resetImageInputs();
@@ -532,16 +638,11 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   function resetImageInputs() {
-    imageFileInput.value = "";
     imageUrl.value = "";
     currentImages = [];
-    activePdfFile = null;
+    activeFileName = "";
+    mainPdfPicker.reset();
 
-    if (pdfOptionsContainer) pdfOptionsContainer.classList.add("hidden");
-    if (pdfLimitWrapper) {
-      pdfLimitWrapper.classList.add("hidden");
-      pdfLimitWrapper.classList.remove("flex");
-    }
     if (pageCountBadge) pageCountBadge.classList.add("hidden");
 
     renderThumbnails([]);
@@ -607,8 +708,72 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  openConfigModalBtn.onclick = () => configModal.classList.remove("hidden");
-  closeConfigModalBtn.onclick = () => configModal.classList.add("hidden");
+  openConfigModalBtn.onclick = () => {
+    configModal.classList.remove("hidden");
+    exitEndpointEdit();
+  };
+  closeConfigModalBtn.onclick = () => {
+    configModal.classList.add("hidden");
+    exitEndpointEdit();
+  };
+
+  // --- Endpoint edit mode (the store overwrites by id, so saving updates in place) ---
+  const configModalTitle = document.getElementById("configModalTitle");
+  const cancelEpEditBtn = document.getElementById("cancelEpEditBtn");
+  const cancelEpEditBtn2 = document.getElementById("cancelEpEditBtn2");
+  const epEditBanner = document.getElementById("epEditBanner");
+
+  function clearEndpointForm() {
+    document.getElementById("epName").value = "";
+    document.getElementById("epBaseUrl").value = "";
+    document.getElementById("epApiKey").value = "";
+    document.getElementById("epModels").value = "";
+    document.getElementById("epContextWindow").value = "32768";
+    document.getElementById("epSupportsThinking").checked = true;
+    document.getElementById("epIsVlm").checked = true;
+  }
+
+  function exitEndpointEdit() {
+    editingEndpointId = null;
+    if (epEditBanner) epEditBanner.classList.add("hidden");
+    if (cancelEpEditBtn2) cancelEpEditBtn2.classList.add("hidden");
+    if (configModalTitle) configModalTitle.textContent = "Save Endpoint to JSON";
+    saveEndpointBtn.textContent = "Save to data/endpoints.json";
+    clearEndpointForm();
+  }
+
+  function editEndpoint(endpointId) {
+    const ep = activeEndpoints.find((item) => item.id === endpointId);
+    if (!ep) return;
+
+    editingEndpointId = ep.id;
+    const models = ep.models || [];
+    const first = models[0] || {};
+
+    document.getElementById("epName").value = ep.name || ep.id;
+    document.getElementById("epBaseUrl").value = ep.base_url || "";
+    // Stored placeholder keys are not worth re-prompting for.
+    document.getElementById("epApiKey").value =
+      ep.api_key && ep.api_key !== "none" && ep.api_key !== "EMPTY" ? ep.api_key : "";
+    document.getElementById("epModels").value = models.map((m) => m.id).join(", ");
+    document.getElementById("epContextWindow").value = first.context_window || 32768;
+    // Flags apply to newly added models; existing ones keep their own values on save.
+    document.getElementById("epSupportsThinking").checked = !!first.supports_thinking;
+    document.getElementById("epIsVlm").checked = !!first.is_vlm;
+
+    if (epEditBanner) epEditBanner.classList.remove("hidden");
+    if (document.getElementById("epEditBannerText")) {
+      document.getElementById("epEditBannerText").textContent = `Editing: ${ep.name || ep.id}`;
+    }
+    if (cancelEpEditBtn2) cancelEpEditBtn2.classList.remove("hidden");
+    if (configModalTitle) configModalTitle.textContent = "Edit Endpoint";
+    saveEndpointBtn.textContent = "Update endpoint";
+    configModal.classList.remove("hidden");
+  }
+
+  [cancelEpEditBtn, cancelEpEditBtn2].forEach((btn) => {
+    btn?.addEventListener("click", exitEndpointEdit);
+  });
 
   saveEndpointBtn.onclick = async () => {
     const supportsThinking =
@@ -622,26 +787,45 @@ document.addEventListener("DOMContentLoaded", () => {
       return alert("Display Name is required.");
     }
 
-    // Auto-generate unique ID slug from Display Name
-    const generatedId =
-      name
-        .toLowerCase()
-        .replace(/[^a-z0-9_-]/g, "-")
-        .replace(/-+/g, "-")
-        .replace(/^-|-$/g, "") || `ep-${Date.now()}`;
+    // Editing keeps the stored id so the record is updated, not duplicated.
+    let endpointId = editingEndpointId;
+    if (!endpointId) {
+      endpointId =
+        name
+          .toLowerCase()
+          .replace(/[^a-z0-9_-]/g, "-")
+          .replace(/-+/g, "-")
+          .replace(/^-|-$/g, "") || `ep-${Date.now()}`;
+
+      const clash = activeEndpoints.find((item) => item.id === endpointId);
+      if (clash) {
+        return alert(
+          `An endpoint with the id "${endpointId}" already exists. Open it with Edit to change it, or pick a different display name.`,
+        );
+      }
+    }
+
+    const previousModels = editingEndpointId
+      ? (activeEndpoints.find((item) => item.id === editingEndpointId)?.models || [])
+      : [];
 
     const modelsList = document
       .getElementById("epModels")
       .value.split(",")
       .map((m) => m.trim())
       .filter(Boolean)
-      .map((m) => ({
-        id: m,
-        display_name: m,
-        supports_thinking: supportsThinking,
-        is_vlm: isVlm,
-        context_window: contextWindow,
-      }));
+      .map((m) => {
+        // The popup's Context Window / Thinking / VLM fields apply to every model
+        // on the endpoint, so an edit can change them for models that already exist.
+        const existing = previousModels.find((pm) => pm.id === m);
+        return {
+          id: m,
+          display_name: existing?.display_name || m,
+          supports_thinking: supportsThinking,
+          is_vlm: isVlm,
+          context_window: contextWindow,
+        };
+      });
 
     let rawBaseUrl = document
       .getElementById("epBaseUrl")
@@ -656,7 +840,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     const payload = {
-      id: generatedId,
+      id: endpointId,
       name: name,
       base_url: rawBaseUrl,
       api_key: document.getElementById("epApiKey").value.trim() || "none",
@@ -670,12 +854,11 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     if (res.ok) {
-      document.getElementById("epName").value = "";
-      document.getElementById("epBaseUrl").value = "";
-      document.getElementById("epApiKey").value = "";
-      document.getElementById("epModels").value = "";
+      exitEndpointEdit();
       configModal.classList.add("hidden");
       await loadEndpoints();
+      endpointSelect.value = endpointId;
+      onEndpointSelected(endpointId);
     } else {
       alert("Failed to save endpoint to JSON file.");
     }
@@ -699,6 +882,9 @@ document.addEventListener("DOMContentLoaded", () => {
         modelInput.value = "";
         modelChips.innerHTML = "";
       }
+
+      // The form would otherwise try to update a record that no longer exists.
+      if (editingEndpointId === endpointId) exitEndpointEdit();
 
       await loadEndpoints();
     } catch (error) {
@@ -752,15 +938,30 @@ document.addEventListener("DOMContentLoaded", () => {
           </div>
           <div class="flex flex-wrap gap-1 mt-0.5">${modelsBadges}</div>
         </div>
-        <button 
-          data-id="${ep.id}" 
-          class="delete-ep-btn text-slate-400 hover:text-red-400 transition px-1"
-          title="Delete"
-        >
-          &times;
-        </button>
+        <div class="flex items-center gap-1 shrink-0">
+          <button
+            data-id="${ep.id}"
+            class="edit-ep-btn text-slate-400 hover:text-emerald-400 transition px-1"
+            title="Edit"
+          >
+            Edit
+          </button>
+          <button
+            data-id="${ep.id}"
+            class="delete-ep-btn text-slate-400 hover:text-red-400 transition px-1 text-base leading-none"
+            title="Delete"
+          >
+            &times;
+          </button>
+        </div>
       `;
       container.appendChild(row);
+    });
+
+    container.querySelectorAll(".edit-ep-btn").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        editEndpoint(e.currentTarget.getAttribute("data-id"));
+      });
     });
 
     container.querySelectorAll(".delete-ep-btn").forEach((btn) => {
@@ -797,15 +998,24 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const activeImage = imageUrl.value.trim() || null;
 
+    if (mainPdfPicker.isPdf() && mainPdfPicker.getChosenImages().length === 0) {
+      runBtn.disabled = false;
+      btnSpinner.classList.add("hidden");
+      btnText.textContent = "Execute Benchmark";
+      return alert("Choose a PDF page range to send first.");
+    }
+
+    // The picker holds the current choice (a preset's stored pages can be
+    // narrowed by its range controls), so it wins over the raw attachment.
+    const images =
+      mainPdfPicker.getChosenImages().length > 0
+        ? mainPdfPicker.getChosenImages()
+        : currentImages;
     const payload = {
       endpoint_id: endpointId,
-      image_url: currentImages[0] || activeImage || null,
-      image_urls:
-        currentImages.length > 0
-          ? currentImages
-          : activeImage
-            ? [activeImage]
-            : [],
+      reasoning_effort: reasoningEffort ? reasoningEffort.value : null,
+      image_url: images[0] || activeImage || null,
+      image_urls: images.length > 0 ? images : activeImage ? [activeImage] : [],
       parameters: {
         model: model,
         stream: streamToggle.checked,

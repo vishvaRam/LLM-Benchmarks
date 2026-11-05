@@ -10,6 +10,7 @@ from app.routers.templates import TEMPLATE_STORE
 from app.schemas.benchmark import BenchmarkRequest
 from app.services.endpoint_store import EndpointStore
 from app.services.metrics import MetricsTracker
+from app.services.reasoning import build_reasoning_extra_body
 
 
 def normalize_base_url(base_url: str) -> str:
@@ -18,16 +19,31 @@ def normalize_base_url(base_url: str) -> str:
         url = f"{url}/v1"
     return url
 
+def pdf_page_count(pdf_bytes: bytes) -> int:
+    doc = pymupdf.open(stream=pdf_bytes, filetype="pdf")
+    total = len(doc)
+    doc.close()
+    return total
+
+
 def pdf_to_base64_images(
     pdf_bytes: bytes,
     mode: str = "first",
     max_pages: int | None = None,
     dpi: int = 250,
+    pages: list[int] | None = None,
 ) -> list[str]:
+    """Render PDF pages to data URIs.
+
+    `pages` holds 1-based page numbers in the order they should be returned; when
+    given it takes precedence over `mode`. Out-of-range numbers are skipped.
+    """
     doc = pymupdf.open(stream=pdf_bytes, filetype="pdf")
     total = len(doc)
 
-    if mode == "first":
+    if pages is not None:
+        page_indices = [p - 1 for p in pages if 1 <= p <= total]
+    elif mode == "first":
         page_indices = [0] if total > 0 else []
     elif mode == "all":
         page_indices = list(range(total))
@@ -219,26 +235,9 @@ class BenchmarkService:
 
         tracker = MetricsTracker()
 
-        extra_body = dict(req.parameters.extra_body or {})
-        chat_template_kwargs = dict(extra_body.get("chat_template_kwargs") or {})
-
-        if req.parameters.enable_thinking:
-            chat_template_kwargs["enable_thinking"] = True
-            if "reasoning_effort" not in chat_template_kwargs:
-                chat_template_kwargs["reasoning_effort"] = "high"
-            extra_body["chat_template_kwargs"] = chat_template_kwargs
-            extra_body["enable_thinking"] = True
-            if req.parameters.thinking_budget_tokens:
-                extra_body["max_reasoning_tokens"] = (
-                    req.parameters.thinking_budget_tokens
-                )
-                chat_template_kwargs["max_reasoning_tokens"] = (
-                    req.parameters.thinking_budget_tokens
-                )
-        else:
-            chat_template_kwargs["enable_thinking"] = False
-            extra_body["chat_template_kwargs"] = chat_template_kwargs
-            extra_body["enable_thinking"] = False
+        extra_body = build_reasoning_extra_body(
+            req.parameters, reasoning_effort=req.reasoning_effort
+        )
 
         kwargs: dict = {
             "model": req.parameters.model,

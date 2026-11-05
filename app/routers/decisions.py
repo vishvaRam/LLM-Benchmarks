@@ -5,7 +5,7 @@ from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 
 from app.routers.templates import load_image_data_uri
 from app.schemas.decision import DecisionRequest, DecisionTemplate
-from app.services.benchmark_service import pdf_to_base64_images
+from app.services.benchmark_service import pdf_page_count, pdf_to_base64_images
 from app.services.decision_template_store import DecisionTemplateStore
 from app.services.endpoint_store import EndpointStore
 
@@ -110,15 +110,33 @@ async def process_pdf(
     page_mode: str = Form("first"),
     page_limit: int = Form(1),
     dpi: int = Form(250),
+    pages: str | None = Form(None),
+    count_only: bool = Form(False),
 ):
+    """Render selected PDF pages. `pages` is a comma-separated 1-based list, e.g. "3,1,7"."""
     content = await file.read()
+    if count_only:
+        return {"images": [], "page_numbers": [], "total_pages": pdf_page_count(content)}
+    page_numbers = None
+    if pages is not None:
+        try:
+            page_numbers = [int(p) for p in pages.split(",") if p.strip()]
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Invalid 'pages' list.")
+
     images = pdf_to_base64_images(
         content,
         mode=page_mode,
         max_pages=page_limit,
         dpi=dpi,
+        pages=page_numbers,
     )
-    return {"images": images, "total_processed": len(images)}
+    return {
+        "images": images,
+        "page_numbers": page_numbers or [],
+        "total_pages": pdf_page_count(content),
+        "total_processed": len(images),
+    }
 
 
 @router.post("/run")

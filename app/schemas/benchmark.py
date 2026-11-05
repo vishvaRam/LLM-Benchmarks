@@ -1,4 +1,8 @@
+from typing import Literal
+
 from pydantic import BaseModel, Field, field_validator
+
+ReasoningEffort = Literal["low", "medium", "high", "xhigh"]
 
 
 class EndpointConfig(BaseModel):
@@ -23,6 +27,7 @@ class BenchmarkParameters(BaseModel):
     temperature: float | None = 0.7
     top_p: float | None = 1.0
     max_tokens: int | None = 2048
+    reasoning_effort: ReasoningEffort | None = None
     extra_body: dict | None = None
 
 
@@ -39,8 +44,9 @@ class BenchmarkRequest(BaseModel):
     template_id: str | None = None
     template_variables: dict[str, str] | None = None
     prompt_payload: PromptPayload | None = None
-    image_url: str | None = None 
+    image_url: str | None = None
     image_urls: list[str] | None = None
+    reasoning_effort: ReasoningEffort | None = None
 
 
 class BenchmarkMetrics(BaseModel):

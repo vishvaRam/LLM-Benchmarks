@@ -161,12 +161,33 @@
           </div>
         </div>
 
-        <div class="flex items-center justify-between pt-2">
-          <label class="flex items-center space-x-2 text-xs text-slate-300 cursor-pointer">
+        <div class="grid grid-cols-2 gap-3 pt-2 border-t border-surface-700/60">
+          <div>
+            <label for="reasoningEffort" class="block text-xs text-slate-400 mb-1">Reasoning Effort</label>
+            <select id="reasoningEffort"
+              class="w-full bg-surface-900 border border-surface-600 rounded px-2.5 py-1 text-xs text-slate-200 font-mono focus:outline-none focus:border-indigo-500">
+              <option value="low" selected>low</option>
+              <option value="medium">medium</option>
+              <option value="high">high</option>
+              <option value="xhigh">xhigh</option>
+            </select>
+          </div>
+          <div class="flex items-center space-x-2 pt-4">
             <input type="checkbox" id="thinkingToggle"
               class="w-4 h-4 text-indigo-500 rounded bg-surface-900 border-surface-600">
-            <span>Enable Reasoning</span>
-          </label>
+            <label for="thinkingToggle" class="text-xs text-slate-300 cursor-pointer select-none">
+              Enable Reasoning
+            </label>
+          </div>
+        </div>
+
+        <div>
+          <label for="batchSystemPrompt" class="block text-xs text-slate-400 mb-1">System Prompt (optional)</label>
+          <textarea id="batchSystemPrompt" rows="4" placeholder="Applied to every sample in the batch..."
+            class="w-full bg-surface-900 border border-surface-600 rounded p-2.5 text-xs text-slate-200 font-mono resize-y focus:outline-none focus:border-indigo-500"></textarea>
+        </div>
+
+        <div class="flex items-center justify-end pt-2">
           <button id="startBatchBtn"
             class="bg-indigo-600 hover:bg-indigo-500 text-white font-medium px-5 py-1.5 rounded shadow text-sm transition">
             Start Batch Run

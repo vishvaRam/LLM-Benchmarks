@@ -18,6 +18,7 @@ from app.schemas.tools import (
 )
 from app.services.benchmark_service import normalize_base_url
 from app.services.endpoint_store import EndpointStore
+from app.services.reasoning import build_reasoning_extra_body
 
 
 class ToolBenchmarkService:
@@ -318,20 +319,15 @@ class ToolBenchmarkService:
                 t0 = time.perf_counter()
                 try:
                     # Match the working playground parameters for vLLM/SGLang reasoning
-                    extra_body: dict[str, Any] = {}
-                    if req.enable_thinking:
-                        extra_body["enable_thinking"] = True
-                        extra_body["chat_template_kwargs"] = {
-                            "enable_thinking": True,
-                            "thinking": True,
-                            "reasoning_effort": "high",
-                        }
-                    else:
-                        extra_body["enable_thinking"] = False
-                        extra_body["chat_template_kwargs"] = {
-                            "enable_thinking": False,
-                            "thinking": False,
-                        }
+                    extra_body: dict[str, Any] = build_reasoning_extra_body(
+                        req.parameters,
+                        enable_thinking=req.enable_thinking,
+                        reasoning_effort=req.reasoning_effort,
+                    )
+                    # Tool calls are emitted as chat template "thinking" output by SGLang
+                    extra_body["chat_template_kwargs"]["thinking"] = bool(
+                        req.enable_thinking
+                    )
 
                     res = await client.chat.completions.create(
                         model=req.parameters.model,

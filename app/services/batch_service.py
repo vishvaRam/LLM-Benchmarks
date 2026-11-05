@@ -10,6 +10,7 @@ from openai import AsyncOpenAI
 from app.schemas.batch import BatchBenchmarkRequest, DatasetSourceConfig, SampleResult
 from app.services.benchmark_service import ThinkTagStreamParser, normalize_base_url
 from app.services.endpoint_store import EndpointStore
+from app.services.reasoning import build_reasoning_extra_body
 
 
 class BatchService:
@@ -133,28 +134,9 @@ class BatchService:
                     )
                 messages.append({"role": "user", "content": prompt_text})
 
-                extra_body = dict(req.parameters.extra_body or {})
-                chat_template_kwargs = dict(
-                    extra_body.get("chat_template_kwargs") or {}
+                extra_body = build_reasoning_extra_body(
+                    req.parameters, reasoning_effort=req.reasoning_effort
                 )
-
-                if req.parameters.enable_thinking:
-                    chat_template_kwargs["enable_thinking"] = True
-                    if "reasoning_effort" not in chat_template_kwargs:
-                        chat_template_kwargs["reasoning_effort"] = "high"
-                    extra_body["chat_template_kwargs"] = chat_template_kwargs
-                    extra_body["enable_thinking"] = True
-                    if req.parameters.thinking_budget_tokens:
-                        extra_body["max_reasoning_tokens"] = (
-                            req.parameters.thinking_budget_tokens
-                        )
-                        chat_template_kwargs["max_reasoning_tokens"] = (
-                            req.parameters.thinking_budget_tokens
-                        )
-                else:
-                    chat_template_kwargs["enable_thinking"] = False
-                    extra_body["chat_template_kwargs"] = chat_template_kwargs
-                    extra_body["enable_thinking"] = False
 
                 kwargs = {
                     "model": req.parameters.model,

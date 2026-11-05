@@ -1,4 +1,4 @@
-# Inference Lab — LLM & VLM Benchmarking Studio
+# Inference Lab - LLM & VLM Benchmarking Studio
 
 A high-performance, full-stack benchmarking and evaluation playground for Large Language Models (LLMs) and Vision-Language Models (VLMs). Designed for OpenAI-compatible inference backends such as **vLLM**, **SGLang**, **Ollama**, and **OpenAI API**.
 
@@ -31,7 +31,8 @@ Inference Lab is designed to run seamlessly across platforms:
 
 ### 🧠 Reasoning & Thinking Model Support (DeepSeek-R1 / Qwen 2.5 & 3 / vLLM)
 
-- **vLLM `enable_thinking` Integration**: Automatic parameter injection (`chat_template_kwargs={"enable_thinking": True, "reasoning_effort": "high"}`).
+- **vLLM `enable_thinking` Integration**: Automatic parameter injection (`chat_template_kwargs={"enable_thinking": True, "reasoning_effort": "low"}` and the same keys at the top level of `extra_body`), built by one shared helper used by every run page.
+- **Reasoning Effort Selector**: Playground, Batch and Tool Calling each expose `low` / `medium` / `high` / `xhigh`, sent per request and defaulting to `low`. No endpoint-wide default.
 - **Thinking Budget Control**: Allocate max reasoning tokens (`thinking_budget_tokens`).
 - **Streaming Reasoning Extraction**: Supports both native `delta.reasoning_content` and real-time streaming tag parsing for `<think>...</think>` tags directly in content streams.
 - **Interactive Reasoning Drawer**: Unfolds live reasoning trace and tracks reasoning token counts independently from response tokens.
@@ -39,9 +40,12 @@ Inference Lab is designed to run seamlessly across platforms:
 ### 📄 Multimodal Vision (VLM) & Multi-Page PDF Processing
 
 - **Document & Image Ingestion**: Direct upload support for PNG, JPEG, WEBP, and multi-page PDF documents.
-- **High-Fidelity Rendering via PyMuPDF**: Automated conversion of PDF pages into base64 visual tokens (150 DPI) with flexible page range controls (`First Page`, `All Pages`, or `First N Pages`).
-- **Visual Page Gallery**: Interactive thumbnail strip allowing quick multi-page verification before dispatching inference requests.
-- **URL & Data URI Linking**: Benchmark images via remote public URLs or inline Base64 data strings.
+- **High-Fidelity Rendering via PyMuPDF**: PDF pages are rendered to base64 images on demand. Pages are chosen with **From / To** range inputs plus **Apply**, **All**, and **Reset**, and a DPI selector (100–300, default 200).
+- **Page-Range Send**: Only the pages inside the chosen range are rendered and sent, in ascending page order. Page ordering is a delivery guarantee and is not surfaced as a UI list.
+- **Preset Page Memory**: Page numbers chosen in a preset's sample attachment are stored with the preset (`sample_pages`, `sample_pdf_name`) and restored in the picker grid when the preset is selected again.
+- **Editable Stored Ranges**: Selecting a preset shows its stored pages in the same picker. The From/To controls stay live, so the range can be narrowed again (or restored with **All**) before sending; the request payload always follows the picker's current choice.
+- **Shared Picker Component**: `static/pdf_picker.js` powers the main media panel and the preset modal on both the Playground and the Structured Decisions pages.
+- **URL & Data URI Linking**: Benchmark images via remote public URLs or inline Base64 data strings. A single plain image is labelled "Attached image" with its source (file name or image URL); the PDF badge is shown only for actual PDF pages.
 
 ### 🎯 Structured Decisions Studio (`/v1/systemone`)
 
@@ -56,10 +60,13 @@ Inference Lab is designed to run seamlessly across platforms:
 
 ### 🛠️ Persistent JSON-Backed Registries
 
-- **Inference Endpoints**: Saved in `data/endpoints.json` with per-model capabilities (`supports_thinking`, `is_vlm`, `context_window`, `api_key`).
-- **Custom Benchmark Presets**: Save and delete custom prompt templates in `data/templates.json` with optional sample image/document attachments.
-- **Custom Decision Presets**: Maintain custom state/question definitions in `data/decision_templates.json` directly from the UI.
-- **Protected Built-Ins**: Default system templates remain protected while custom user templates can be deleted or updated dynamically.
+- **Inference Endpoints**: Saved in `data/endpoints.json` with per-model capabilities (`supports_thinking`, `is_vlm`, `context_window`, `api_key`). Endpoints use UUID string ids.
+- **Edit In Place**: Saved endpoints and presets can be reopened with **Edit** from their manage modal. The edit keeps the stored id, so saving overwrites the record instead of duplicating it, and Cancel returns the modal to create mode.
+- **Endpoint Fields on Save**: the Context Window, Supports Thinking and Vision Model (VLM) fields in the endpoint popup apply to every model listed on that endpoint and are written on save.
+- **Context Window Is Metadata**: `context_window` is stored and shown again in the edit popup, but it is not sent with requests and does not limit prompt size or image count. Only the backend server rejects an oversized request. Note that **Max Tokens** is the response budget (`max_tokens`), not a context limit.
+- **Custom Benchmark Presets**: Save, edit and delete custom prompt templates in `data/templates.json` with optional sample image/document attachments, including the chosen PDF page numbers.
+- **Custom Decision Presets**: Maintain custom state/question definitions in `data/decision_templates.json` directly from the UI, with the same edit and page-range support.
+- **Protected Built-Ins**: Default system presets live in code and cannot be deleted. Editing one saves an override under the same id, and only its wording is editable — its sample media stays read-only. A new record whose generated id collides with an existing one is refused with a prompt to use Edit instead.
 
 ---
 
@@ -74,20 +81,24 @@ LLM-Benchmarks/
 │   │   ├── batch.py                # Concurrent dataset batch runner
 │   │   ├── decisions.py            # /v1/systemone runner & decision presets API
 │   │   ├── endpoints.py            # Endpoint CRUD registry API
+│   │   ├── tools.py            	# Tool call benchmark runner
 │   │   └── templates.py            # Benchmark prompt template store & router
 │   ├── schemas/
 │   │   ├── benchmark.py            # Benchmark request, metrics & payload schemas
 │   │   ├── batch.py                # Batch request & aggregate metrics schemas
 │   │   ├── decision.py             # Structured decision schemas (choice, noul, score)
 │   │   ├── endpoints.py            # Endpoint & model metadata schemas
-│   │   └── template.py             # Prompt template schemas
+│   │   ├── tools.py            	# Tool call benchmark schemas
+│   │   └── template.py             # Prompt template schemas (incl. sample_pages)
 │   ├── services/
 │   │   ├── benchmark_service.py    # Streaming client, PyMuPDF engine & metrics
 │   │   ├── batch_service.py        # Asynchronous batch executor with semaphore
 │   │   ├── decision_template_store.py # JSON file store for decision presets
 │   │   ├── endpoint_store.py       # JSON file store for endpoints
 │   │   ├── template_store.py       # JSON file store for user prompt templates
-│   │   └── metrics.py              # ITL, percentiles & throughput computation
+│   │   ├── metrics.py              # ITL, percentiles & throughput computation
+│   │   ├── reasoning.py            # Shared extra_body builder (thinking + effort)
+│   │   └── tool_benchmark_service.py # Tool calling benchmark
 ├── data/
 │   ├── endpoints.json              # Configured inference endpoints
 │   ├── templates.json              # User custom benchmark templates
@@ -97,11 +108,14 @@ LLM-Benchmarks/
 │   └── build_deb.sh                # Linux packaging script
 ├── static/
 │   ├── benchmark.html              # Main playground & PDF benchmark studio
-│   ├── benchmark.js                # SSE stream parser & multi-page gallery
-│   └── batch.html              	# Batch benchmark UI
+│   ├── benchmark.js                # SSE stream parser, presets & endpoint modals
+│   ├── batch.html              	# Batch benchmark UI
 │   ├── batch.js                	# Batch evaluation streamer
+│   ├── tools.html              	# Tool calling benchmark UI
+│   ├── tools.js                	# Tool evaluation functions
 │   ├── decisions.html          	# Structured Decisions studio UI
-│   └── decisions.js            	# /v1/systemone runner & distribution visualizer
+│   ├── decisions.js            	# /v1/systemone runner & distribution visualizer
+│   └── pdf_picker.js               # Shared PDF page-range picker (range, DPI, grid)
 ├── run_app.py                      # Standalone native desktop launcher
 ├── requirements.txt 				# Python dependencies
 └── README.md
@@ -176,7 +190,7 @@ Build a single-file executable using PyInstaller:
 
 ```bash
 pyinstaller --noconfirm --onefile --windowed \
-  --name "LLM_Benchmarking_Studio_v1.4.0" \
+  --name "LLM_Benchmarking_Studio_v1.4.2" \
   --distpath "releases" \
   --icon "assets/app_icon.ico" \
   --add-data "static;static" \
@@ -209,14 +223,14 @@ chmod +x scripts/build_deb.sh
 This freezes the application, bundles all static assets, and builds a Debian `.deb` package with desktop integration and icon registration.
 
 The output package will be created at:
-`releases/llm-benchmarking-studio_1.3.0_amd64.deb`
+`releases/llm-benchmarking-studio_1.4.2_amd64.deb`
 
 #### 2. Install the `.deb` package on Ubuntu / Debian:
 
 Install using `apt` so all required system runtime dependencies (WebKitGTK) are automatically resolved:
 
 ```bash
-sudo apt install ./releases/llm-benchmarking-studio_1.4.0_amd64.deb
+sudo apt install ./releases/llm-benchmarking-studio_1.4.2_amd64.deb
 ```
 
 *(Alternative using dpkg)*:43. Launching the App:
@@ -237,21 +251,26 @@ sudo apt remove llm-benchmarking-studio
 
 ## 📡 API Reference
 
-| Endpoint                     | Method                        | Description                                                      |
-| :--------------------------- | :---------------------------- | :--------------------------------------------------------------- |
-| `/`                        | `GET`                       | Main benchmarking playground UI                                  |
-| `/batch`                   | `GET`                       | Batch evaluation dashboard UI                                    |
-| `/decisions`               | `GET`                       | Structured Decisions (`/v1/systemone`) studio UI               |
-| `/benchmark/run`           | `POST`                      | Executes streaming single benchmark via Server-Sent Events (SSE) |
-| `/benchmark/process-pdf`   | `POST`                      | Converts uploaded PDF pages to base64 images via PyMuPDF         |
-| `/batch/run`               | `POST`                      | Executes concurrent dataset benchmark with live SSE progress     |
-| `/decision/run`            | `POST`                      | Dispatches structured question reads to `/v1/systemone`        |
-| `/decision/templates`      | `GET`, `POST`             | List or register structured decision presets                     |
-| `/decision/templates/{id}` | `DELETE`                    | Delete user custom decision preset                               |
-| `/endpoints/`              | `GET`, `POST`, `DELETE` | List, save, or delete configured endpoints                       |
-| `/endpoints/{id}`          | `GET`, `DELETE`           | Retrieve or delete specific endpoint by ID                       |
-| `/templates/`              | `GET`, `POST`             | List or register benchmark prompt templates                      |
-| `/templates/{id}`          | `DELETE`                    | Delete user custom benchmark template                            |
+| Endpoint                     | Method                        | Description                                                                                                                             |
+| :--------------------------- | :---------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`                        | `GET`                       | Main benchmarking playground UI                                                                                                         |
+| `/batch`                   | `GET`                       | Batch evaluation dashboard UI                                                                                                           |
+| `/decisions`               | `GET`                       | Structured Decisions (`/v1/systemone`) studio UI                                                                                      |
+| `/tools`                   | `GET`                       | Tool calling benchmark UI                                                                                                               |
+| `/health`                  | `GET`                       | Health probe                                                                                                                            |
+| `/benchmark/run`           | `POST`                      | Executes streaming single benchmark via Server-Sent Events (SSE). Sends `image_urls` in stored page order                             |
+| `/benchmark/process-pdf`   | `POST`                      | Renders PDF pages to base64 images via PyMuPDF. Form fields: `file`, `pages` (1-based CSV, e.g. `3,1,7`), `dpi`, `count_only` |
+| `/batch/run`               | `POST`                      | Executes concurrent dataset benchmark with live SSE progress                                                                            |
+| `/tools-benchmark/run`     | `POST`                      | Executes the tool calling benchmark set                                                                                                 |
+| `/decision/run`            | `POST`                      | Dispatches structured question reads to `/v1/systemone`                                                                               |
+| `/decision/process-pdf`    | `POST`                      | Same page rendering as `/benchmark/process-pdf`, for the decisions page                                                               |
+| `/decision/templates`      | `GET`, `POST`             | List or register structured decision presets                                                                                            |
+| `/decision/templates/{id}` | `DELETE`                    | Delete user custom decision preset                                                                                                      |
+| `/endpoints/`              | `GET`, `POST`, `DELETE` | List, save/update, or delete configured endpoints (POST upserts by `id`)                                                              |
+| `/endpoints/{id}`          | `GET`, `DELETE`           | Retrieve or delete specific endpoint by ID                                                                                              |
+| `/endpoints/{id}/models`   | `POST`                      | Append or update a single model inside an existing endpoint                                                                             |
+| `/templates/`              | `GET`, `POST`             | List or register/update benchmark prompt templates (upserts by `id`)                                                                  |
+| `/templates/{id}`          | `GET`, `DELETE`           | Retrieve or delete a user custom benchmark template                                                                                     |
 
 ---
 

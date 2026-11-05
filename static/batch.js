@@ -5,6 +5,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const concurrencyInput = document.getElementById("concurrencyInput");
   const maxTokens = document.getElementById("maxTokens");
   const thinkingToggle = document.getElementById("thinkingToggle");
+  const reasoningEffort = document.getElementById("reasoningEffort");
+  const batchSystemPrompt = document.getElementById("batchSystemPrompt");
 
   const hfDataset = document.getElementById("hfDataset");
   const hfConfig = document.getElementById("hfConfig");
@@ -105,6 +107,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const payload = {
       endpoint_id: epId,
+      reasoning_effort: reasoningEffort ? reasoningEffort.value : null,
       parameters: {
         model: model,
         stream: true,
@@ -120,6 +123,7 @@ document.addEventListener("DOMContentLoaded", () => {
         split: hfSplit.value.trim(),
         prompt_column: hfColumn.value.trim(),
         num_samples: parseInt(numSamples.value),
+        system_prompt: batchSystemPrompt?.value.trim() || null,
         shuffle: shuffleToggle ? shuffleToggle.checked : true,
         seed: seedVal,
       },

@@ -1,6 +1,6 @@
 from pydantic import BaseModel, Field
 
-from app.schemas.benchmark import BenchmarkParameters
+from app.schemas.benchmark import BenchmarkParameters, ReasoningEffort
 
 
 class DatasetSourceConfig(BaseModel):
@@ -20,6 +20,7 @@ class BatchBenchmarkRequest(BaseModel):
     parameters: BenchmarkParameters
     concurrency_limit: int = Field(default=3, ge=1, le=32)
     dataset: DatasetSourceConfig
+    reasoning_effort: ReasoningEffort | None = None
 
 
 class SampleResult(BaseModel):

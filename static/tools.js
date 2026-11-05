@@ -4,6 +4,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const modelChips = document.getElementById("modelChips");
   const concurrencyInput = document.getElementById("concurrencyInput");
   const maxTokens = document.getElementById("maxTokens");
+  const reasoningEffort = document.getElementById("reasoningEffort");
+  const presetBadge = document.getElementById("presetBadge");
 
   const datasetName = document.getElementById("datasetName");
   const datasetConfig = document.getElementById("datasetConfig");
@@ -43,7 +45,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const copyArgsBtn = document.getElementById("copyArgsBtn");
   const copyRawBtn = document.getElementById("copyRawBtn");
-  const inspectThinkingContainer = document.getElementById("inspectThinkingContainer");
+  const inspectThinkingContainer = document.getElementById(
+    "inspectThinkingContainer",
+  );
   const inspectThinking = document.getElementById("inspectThinking");
   const copyThinkingBtn = document.getElementById("copyThinkingBtn");
 
@@ -59,13 +63,17 @@ document.addEventListener("DOMContentLoaded", () => {
       presetButtons.forEach((b) => {
         b.className =
           "preset-btn text-[11px] bg-surface-700 hover:bg-surface-600 border border-surface-600 px-2.5 py-1 rounded text-amber-300 transition";
+        b.setAttribute("aria-pressed", "false");
       });
       btn.className =
         "preset-btn text-[11px] bg-amber-600 text-white font-medium border border-amber-500 px-2.5 py-1 rounded transition";
+      btn.setAttribute("aria-pressed", "true");
 
       datasetName.value = btn.dataset.ds;
       datasetSplit.value = btn.dataset.split;
       datasetConfig.value = btn.dataset.cfg || "default";
+
+      if (presetBadge) presetBadge.classList.remove("hidden");
     };
   });
 
@@ -284,6 +292,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const payload = {
       endpoint_id: epId,
+      reasoning_effort: reasoningEffort ? reasoningEffort.value : null,
       parameters: {
         model: model,
         max_tokens: parseInt(maxTokens.value),

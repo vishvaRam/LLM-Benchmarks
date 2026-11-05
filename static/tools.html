@@ -101,7 +101,17 @@
               class="w-full bg-surface-900 border border-surface-600 rounded px-2.5 py-1 text-sm text-slate-200 focus:outline-none focus:border-amber-500">
           </div>
         </div>
-        <div class="pt-1">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 items-end">
+          <div>
+            <label for="reasoningEffort" class="block text-xs text-slate-400 mb-1">Reasoning Effort</label>
+            <select id="reasoningEffort"
+              class="w-full bg-surface-900 border border-surface-600 rounded px-2.5 py-1 text-xs text-slate-200 font-mono focus:outline-none focus:border-amber-500">
+              <option value="low" selected>low</option>
+              <option value="medium">medium</option>
+              <option value="high">high</option>
+              <option value="xhigh">xhigh</option>
+            </select>
+          </div>
           <label class="flex items-center space-x-2 text-xs text-slate-300 cursor-pointer select-none">
             <input type="checkbox" id="thinkingToggle"
               class="w-4 h-4 text-amber-500 rounded bg-surface-900 border-surface-600 cursor-pointer">
@@ -113,7 +123,10 @@
       <!-- Dataset & Presets (Clean Single Container) -->
       <div class="space-y-3">
         <div class="flex items-center justify-between">
-          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Dataset &amp; Scenarios</h2>
+          <div class="flex items-center gap-2">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Dataset &amp; Scenarios</h2>
+            <span id="presetBadge" class="text-[10px] text-amber-400 font-mono hidden">Preset Loaded</span>
+          </div>
           <span class="text-[10px] text-slate-500 font-mono">Hugging Face Serverless</span>
         </div>
 
