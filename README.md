@@ -27,15 +27,21 @@ Inference Lab is designed to run seamlessly across platforms:
 - **Time to First Token (TTFT)**: Precise millisecond-level calculation of prompt processing and time to first generated token.
 - **Inter-Token Latency (ITL)**: Detailed latency distributions including **Average**, **P50 (Median)**, and **P95 (Spikes)**.
 - **Throughput & Decode Rate**: Live generation rate in tokens/second.
-- **End-to-End Latency**: Total request completion time and finish reasons.
+- **End-to-End Latency**: Total request completion time and finish reasons, shown in plain language ("Finished normally", "Cut off at Max Tokens").
+- **Token counts from server usage**: streaming calls request `stream_options={"include_usage": true}` and read the final usage block, so throughput and token totals reflect the backend's own counts rather than SSE chunk counts. When a backend reports no usage, figures are labelled as estimates (`token_source` / `reasoning_source` flags).
+- **Prompt accounting**: `prompt_tokens`, `cached_tokens` (prefix-cache hits) and a derived prefill rate are captured alongside the output metrics.
+- **Plain-language dashboard**: the playground groups stats into a summary strip plus **Speed** and **Tokens** cards, each with its unit in the value and a one-line caption; derived or partly-estimated figures say so.
+- **Optional warmup**: 0–20 unmeasured requests can be sent before the timed run to absorb cold-start and graph-capture cost. Progress is reported beside the Execute button and the button switches to "Measuring..." when the timed request begins.
 
 ### 🧠 Reasoning & Thinking Model Support (DeepSeek-R1 / Qwen 2.5 & 3 / vLLM)
 
 - **vLLM `enable_thinking` Integration**: Automatic parameter injection (`chat_template_kwargs={"enable_thinking": True, "reasoning_effort": "low"}` and the same keys at the top level of `extra_body`), built by one shared helper used by every run page.
 - **Reasoning Effort Selector**: Playground, Batch and Tool Calling each expose `low` / `medium` / `high` / `xhigh`, sent per request and defaulting to `low`. No endpoint-wide default.
-- **Thinking Budget Control**: Allocate max reasoning tokens (`thinking_budget_tokens`).
-- **Streaming Reasoning Extraction**: Supports both native `delta.reasoning_content` and real-time streaming tag parsing for `<think>...</think>` tags directly in content streams.
-- **Interactive Reasoning Drawer**: Unfolds live reasoning trace and tracks reasoning token counts independently from response tokens.
+- **Thinking Budget Control**: Caps reasoning tokens per request (`thinking_budget_tokens`), exposed in the Playground, Batch and Tool Calling run options. The budget is sent as a **top-level** request field, which is where vLLM reads it — the same key nested in `chat_template_kwargs` is silently ignored. Verified against a live vLLM 0.33 Qwen3.5 endpoint: a top-level budget of 128 yields 127 reasoning tokens, while the nested form ran past 1300. Leaving the field blank sends no budget at all, so the backend's own default applies.
+- **Reasoning shares the response budget**: reasoning and the answer draw on the same `max_tokens`, so a low Max Tokens with thinking on can consume the whole budget before any answer is emitted. Defaults are kept generous (2048 in Batch and Tool Calling), and a sample that hits the cap is labelled "Max Tokens ran out during reasoning; no answer was produced" instead of appearing as a blank row.
+- **Exact reasoning counts**: `completion_tokens_details.reasoning_tokens` is read from the server when available, so the reasoning/answer split is measured rather than guessed from the stream.
+- **Streaming Reasoning Extraction**: Supports both native `delta.reasoning_content` and real-time streaming tag parsing for `thinking` tags inside content streams.
+- **Interactive Reasoning Drawer**: Unfolds live reasoning trace; token counts for the run are shown on the dashboard rather than duplicated in the trace header.
 
 ### 📄 Multimodal Vision (VLM) & Multi-Page PDF Processing
 
@@ -57,6 +63,18 @@ Inference Lab is designed to run seamlessly across platforms:
 
 - **Zero-Dependency Dataset Loading**: Stream and evaluate rows directly from Hugging Face Datasets API (e.g., `openai/gsm8k`, `openai/openai_humaneval`, `allenai/ai2_arc`).
 - **Configurable Concurrency**: Run asynchronous parallel workers (1 to 32 parallel requests) and track aggregate TTFT, cluster throughput, and per-sample latency.
+- **Balanced setup layout**: the page is three comparable cards — **1. Target & Model**, **2. Dataset**, **3. Run Options** — rather than one card split into uneven columns. Model-call parameters stay in the Target & Model card while per-run behaviour (reasoning effort, thinking budget, warmup) sits with the Start button in Run Options. The same three-card layout is used by the Tool Calling page.
+- **Per-sample reasoning captured**: each row keeps its reasoning trace (`thinking_trace`), marked with a small `think` badge, so a thinking run's output column is never silently empty.
+- **Truncation made visible**: samples that hit Max Tokens report `finish_reason` and a note, the row shows "Max Tokens ran out during reasoning; no answer was produced" in place of a blank cell, and the summary counts affected samples (`empty_outputs`).
+- **Aggregate summary**: p50/p95 TTFT, total prompt and cached tokens, warmup count and empty-output count are carried in the summary and its tooltips.
+
+### 🧰 Tool Calling Benchmark (`/tools`)
+
+- **Function-call evaluation**: streams scenarios from public Hugging Face function-calling datasets (`Team-ACE/ToolACE`, `glaiveai/glaive-function-calling-v2`, `Mustafaege/qwen3.5-functioncalling-v1`) and checks whether the model calls the expected tool with the expected arguments.
+- **Invocation matrix**: every scenario renders as a coloured block — correct, incorrect, error or pending — and clicking one opens an inspector with the prompt, expected and actual tool call, reasoning trace, function arguments and raw model payload.
+- **Shared three-card setup**: **1. Target & Model**, **2. Dataset**, **3. Run Options**, matching the batch page. Reasoning effort, thinking budget, thinking toggle and warmup all live in Run Options, and the Start button sits there with an inline status line to its left.
+- **Reasoning-aware**: scenarios are run with `enable_thinking` and the same top-level thinking budget as the other pages, so reasoning cost can be capped rather than left to the backend default.
+- **Warmup feedback**: the backend's warmup notice is rendered next to the run button while warmup runs and clears when the first scenario completes.
 
 ### 🛠️ Persistent JSON-Backed Registries
 
@@ -85,7 +103,7 @@ LLM-Benchmarks/
 │   │   └── templates.py            # Benchmark prompt template store & router
 │   ├── schemas/
 │   │   ├── benchmark.py            # Benchmark request, metrics & payload schemas
-│   │   ├── batch.py                # Batch request & aggregate metrics schemas
+│   │   ├── batch.py                # Batch request, sample result & aggregate schemas
 │   │   ├── decision.py             # Structured decision schemas (choice, noul, score)
 │   │   ├── endpoints.py            # Endpoint & model metadata schemas
 │   │   ├── tools.py            	# Tool call benchmark schemas
@@ -97,7 +115,8 @@ LLM-Benchmarks/
 │   │   ├── endpoint_store.py       # JSON file store for endpoints
 │   │   ├── template_store.py       # JSON file store for user prompt templates
 │   │   ├── metrics.py              # ITL, percentiles & throughput computation
-│   │   ├── reasoning.py            # Shared extra_body builder (thinking + effort)
+│   │   ├── reasoning.py            # Shared extra_body builder (thinking, effort, budget)
+│   │   ├── usage.py                # Server usage parsing, stream_options & warmup helper
 │   │   └── tool_benchmark_service.py # Tool calling benchmark
 ├── data/
 │   ├── endpoints.json              # Configured inference endpoints
@@ -190,7 +209,7 @@ Build a single-file executable using PyInstaller:
 
 ```bash
 pyinstaller --noconfirm --onefile --windowed \
-  --name "LLM_Benchmarking_Studio_v1.4.2" \
+  --name "LLM_Benchmarking_Studio_v1.5.0" \
   --distpath "releases" \
   --icon "assets/app_icon.ico" \
   --add-data "static;static" \
@@ -223,14 +242,14 @@ chmod +x scripts/build_deb.sh
 This freezes the application, bundles all static assets, and builds a Debian `.deb` package with desktop integration and icon registration.
 
 The output package will be created at:
-`releases/llm-benchmarking-studio_1.4.2_amd64.deb`
+`releases/llm-benchmarking-studio_1.5.0_amd64.deb`
 
 #### 2. Install the `.deb` package on Ubuntu / Debian:
 
 Install using `apt` so all required system runtime dependencies (WebKitGTK) are automatically resolved:
 
 ```bash
-sudo apt install ./releases/llm-benchmarking-studio_1.4.2_amd64.deb
+sudo apt install ./releases/llm-benchmarking-studio_1.5.0_amd64.deb
 ```
 
 *(Alternative using dpkg)*:43. Launching the App:

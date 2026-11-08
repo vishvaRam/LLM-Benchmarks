@@ -56,52 +56,55 @@
         class="text-xs bg-surface-700 hover:bg-surface-600 text-slate-300 px-3 py-1.5 rounded border border-surface-600 transition">
         &larr; Playground
       </a>
-      
+
     </div>
   </header>
 
   <!-- Main Body -->
   <main class="flex-1 max-w-7xl w-full mx-auto p-6 space-y-6">
 
-    <!-- Setup Controls Grid -->
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 bg-surface-800 p-5 rounded-lg border border-surface-700">
+    <!-- Setup Controls: three balanced cards -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
 
-      <!-- Target Model / Endpoint -->
-      <div class="space-y-3">
-        <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">1. Target Configuration</h2>
-        <div>
-          <label class="block text-xs text-slate-400 mb-1">Registered Endpoint</label>
-          <select id="endpointSelect"
-            class="w-full bg-surface-900 border border-surface-600 rounded px-3 py-1.5 text-sm text-slate-200 focus:outline-none"></select>
+      <!-- 1. Target & Model -->
+      <section class="bg-surface-800 p-4 rounded-lg border border-surface-700 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">1. Target &amp; Model</h2>
+          <span class="text-[10px] text-slate-500 font-mono">Endpoint</span>
         </div>
         <div>
-          <label class="block text-xs text-slate-400 mb-1">Model Name</label>
+          <label for="endpointSelect" class="block text-xs text-slate-400 mb-1">Registered Endpoint</label>
+          <select id="endpointSelect"
+            class="w-full bg-surface-900 border border-surface-600 rounded px-3 py-1.5 text-sm text-slate-200 focus:outline-none focus:border-indigo-500"></select>
+        </div>
+        <div>
+          <label for="modelInput" class="block text-xs text-slate-400 mb-1">Model Name</label>
           <input type="text" id="modelInput"
-            class="w-full bg-surface-900 border border-surface-600 rounded px-3 py-1.5 text-sm text-slate-200">
+            class="w-full bg-surface-900 border border-surface-600 rounded px-3 py-1.5 text-sm text-slate-200 font-mono focus:outline-none focus:border-indigo-500">
           <div id="modelChips" class="flex flex-wrap gap-1.5 mt-2"></div>
         </div>
-        <div class="grid grid-cols-2 gap-3 pt-2">
+        <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs text-slate-400 mb-1">Concurrency (Workers)</label>
-            <input type="number" id="concurrencyInput" value="3" min="1" max="16"
-              class="w-full bg-surface-900 border border-surface-600 rounded px-2.5 py-1 text-sm text-slate-200">
+            <label for="concurrencyInput" class="block text-xs text-slate-400 mb-1">Concurrency</label>
+            <input type="number" id="concurrencyInput" value="3" min="1" max="16" title="How many samples run at once"
+              class="w-full bg-surface-900 border border-surface-600 rounded px-2.5 py-1 text-sm text-slate-200 font-mono focus:outline-none focus:border-indigo-500">
           </div>
           <div>
-            <label class="block text-xs text-slate-400 mb-1">Max Tokens / Sample</label>
-            <input type="number" id="maxTokens" value="512"
-              class="w-full bg-surface-900 border border-surface-600 rounded px-2.5 py-1 text-sm text-slate-200">
+            <label for="maxTokens" class="block text-xs text-slate-400 mb-1">Max Tokens</label>
+            <input type="number" id="maxTokens" value="2048"
+              title="Per sample, shared by reasoning and the answer. Too low with thinking on leaves no room for an answer."
+              class="w-full bg-surface-900 border border-surface-600 rounded px-2.5 py-1 text-sm text-slate-200 font-mono focus:outline-none focus:border-indigo-500">
           </div>
         </div>
-      </div>
+      </section>
 
-      <!-- Dataset Config -->
-      <div class="space-y-3">
+      <!-- 2. Dataset -->
+      <section class="bg-surface-800 p-4 rounded-lg border border-surface-700 space-y-3">
         <div class="flex items-center justify-between">
-          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">2. Hugging Face Dataset Setup</h2>
-          <span class="text-[10px] text-slate-500 font-mono">Serverless API</span>
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">2. Dataset</h2>
+          <span class="text-[10px] text-slate-500 font-mono">Hugging Face</span>
         </div>
 
-        <!-- Quick Presets -->
         <div class="flex flex-wrap gap-1.5">
           <button type="button"
             class="hf-preset text-[11px] bg-surface-700 hover:bg-surface-600 border border-surface-600 px-2 py-0.5 rounded text-indigo-300"
@@ -115,85 +118,98 @@
             data-ds="HuggingFaceH4/no_robots" data-cfg="default" data-split="test" data-col="prompt">No-Robots</button>
         </div>
 
+        <div>
+          <label for="hfDataset" class="block text-xs text-slate-400 mb-1">Repository</label>
+          <input type="text" id="hfDataset" value="openai/gsm8k"
+            class="w-full bg-surface-900 border border-surface-600 rounded px-2.5 py-1 text-xs text-slate-200 font-mono focus:outline-none focus:border-indigo-500">
+        </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs text-slate-400 mb-1">HF Dataset Repository</label>
-            <input type="text" id="hfDataset" value="openai/gsm8k"
-              class="w-full bg-surface-900 border border-surface-600 rounded px-2.5 py-1 text-xs text-slate-200 font-mono">
-          </div>
-          <div>
-            <label class="block text-xs text-slate-400 mb-1">Config / Subset</label>
+            <label for="hfConfig" class="block text-xs text-slate-400 mb-1">Config / Subset</label>
             <input type="text" id="hfConfig" value="main"
-              class="w-full bg-surface-900 border border-surface-600 rounded px-2.5 py-1 text-xs text-slate-200 font-mono">
+              class="w-full bg-surface-900 border border-surface-600 rounded px-2.5 py-1 text-xs text-slate-200 font-mono focus:outline-none focus:border-indigo-500">
           </div>
-        </div>
-
-        <div class="grid grid-cols-3 gap-3">
           <div>
-            <label class="block text-xs text-slate-400 mb-1">Split</label>
+            <label for="hfSplit" class="block text-xs text-slate-400 mb-1">Split</label>
             <input type="text" id="hfSplit" value="test"
-              class="w-full bg-surface-900 border border-surface-600 rounded px-2.5 py-1 text-xs text-slate-200 font-mono">
-          </div>
-          <div>
-            <label class="block text-xs text-slate-400 mb-1">Prompt Column</label>
-            <input type="text" id="hfColumn" value="question"
-              class="w-full bg-surface-900 border border-surface-600 rounded px-2.5 py-1 text-xs text-slate-200 font-mono">
-          </div>
-          <div>
-            <label class="block text-xs text-slate-400 mb-1"># of Samples</label>
-            <input type="number" id="numSamples" value="10" min="1" max="100"
-              class="w-full bg-surface-900 border border-surface-600 rounded px-2.5 py-1 text-xs text-slate-200">
+              class="w-full bg-surface-900 border border-surface-600 rounded px-2.5 py-1 text-xs text-slate-200 font-mono focus:outline-none focus:border-indigo-500">
           </div>
         </div>
-
-        <div class="grid grid-cols-2 gap-3 pt-2 border-t border-surface-700/60">
-          <div class="flex items-center space-x-2 pt-4">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="hfColumn" class="block text-xs text-slate-400 mb-1">Prompt Column</label>
+            <input type="text" id="hfColumn" value="question"
+              class="w-full bg-surface-900 border border-surface-600 rounded px-2.5 py-1 text-xs text-slate-200 font-mono focus:outline-none focus:border-indigo-500">
+          </div>
+          <div>
+            <label for="numSamples" class="block text-xs text-slate-400 mb-1"># of Samples</label>
+            <input type="number" id="numSamples" value="10" min="1" max="200"
+              class="w-full bg-surface-900 border border-surface-600 rounded px-2.5 py-1 text-xs text-slate-200 font-mono focus:outline-none focus:border-indigo-500">
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3 items-center">
+          <label for="shuffleToggle"
+            class="flex items-center space-x-2 text-xs text-slate-300 cursor-pointer select-none">
             <input type="checkbox" id="shuffleToggle" checked
               class="w-4 h-4 text-indigo-500 rounded bg-surface-900 border-surface-600 cursor-pointer">
-            <label for="shuffleToggle" class="text-xs text-slate-300 cursor-pointer select-none">
-              Randomize Samples (Shuffle)
-            </label>
-          </div>
+            <span>Shuffle samples</span>
+          </label>
           <div>
-            <label class="block text-xs text-slate-400 mb-1">Seed (optional)</label>
-            <input type="number" id="hfSeed" placeholder="e.g. 42 (leave blank for random)"
+            <label for="hfSeed" class="block text-xs text-slate-400 mb-1">Seed</label>
+            <input type="number" id="hfSeed" placeholder="blank = random"
               class="w-full bg-surface-900 border border-surface-600 rounded px-2.5 py-1 text-xs text-slate-200 font-mono focus:outline-none focus:border-indigo-500">
           </div>
         </div>
+      </section>
 
-        <div class="grid grid-cols-2 gap-3 pt-2 border-t border-surface-700/60">
-          <div>
-            <label for="reasoningEffort" class="block text-xs text-slate-400 mb-1">Reasoning Effort</label>
-            <select id="reasoningEffort"
-              class="w-full bg-surface-900 border border-surface-600 rounded px-2.5 py-1 text-xs text-slate-200 font-mono focus:outline-none focus:border-indigo-500">
-              <option value="low" selected>low</option>
-              <option value="medium">medium</option>
-              <option value="high">high</option>
-              <option value="xhigh">xhigh</option>
-            </select>
-          </div>
-          <div class="flex items-center space-x-2 pt-4">
+      <!-- 3. Run Options -->
+      <section class="bg-surface-800 p-4 rounded-lg border border-surface-700 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">3. Run Options</h2>
+          <span class="text-[10px] text-slate-500 font-mono">Per run</span>
+        </div>
+        <div>
+          <label for="reasoningEffort" class="block text-xs text-slate-400 mb-1">Reasoning Effort</label>
+          <select id="reasoningEffort"
+            class="w-full bg-surface-900 border border-surface-600 rounded px-2.5 py-1 text-xs text-slate-200 font-mono focus:outline-none focus:border-indigo-500">
+            <option value="low" selected>low</option>
+            <option value="medium">medium</option>
+            <option value="high">high</option>
+            <option value="xhigh">xhigh</option>
+          </select>
+        </div>
+        <div>
+          <label for="thinkingBudget" class="block text-xs text-slate-400 mb-1">Thinking Budget</label>
+          <input type="number" id="thinkingBudget" placeholder="blank = no limit"
+            title="Caps reasoning tokens per sample. Reasoning shares Max Tokens with the answer, so leaving this blank with a low Max Tokens can leave no room for an answer."
+            class="w-full bg-surface-900 border border-surface-600 rounded px-2.5 py-1 text-xs text-slate-200 font-mono focus:outline-none focus:border-indigo-500">
+        </div>
+        <div class="grid grid-cols-2 gap-3 items-center">
+          <label for="thinkingToggle"
+            class="flex items-center space-x-2 text-xs text-slate-300 cursor-pointer select-none">
             <input type="checkbox" id="thinkingToggle"
               class="w-4 h-4 text-indigo-500 rounded bg-surface-900 border-surface-600">
-            <label for="thinkingToggle" class="text-xs text-slate-300 cursor-pointer select-none">
-              Enable Reasoning
-            </label>
+            <span>Enable reasoning</span>
+          </label>
+          <div>
+            <label for="warmupRequests" class="block text-xs text-slate-400 mb-1">Warmup runs</label>
+            <input type="number" id="warmupRequests" value="0" min="0" max="20"
+              title="Throwaway requests sent before the timed run; their time is not counted"
+              class="w-full bg-surface-900 border border-surface-600 rounded px-2.5 py-1 text-xs text-slate-200 font-mono focus:outline-none focus:border-indigo-500">
           </div>
         </div>
-
         <div>
-          <label for="batchSystemPrompt" class="block text-xs text-slate-400 mb-1">System Prompt (optional)</label>
-          <textarea id="batchSystemPrompt" rows="4" placeholder="Applied to every sample in the batch..."
+          <label for="batchSystemPrompt" class="block text-xs text-slate-400 mb-1">System Prompt</label>
+          <textarea id="batchSystemPrompt" rows="3" placeholder="Optional — applied to every sample"
             class="w-full bg-surface-900 border border-surface-600 rounded p-2.5 text-xs text-slate-200 font-mono resize-y focus:outline-none focus:border-indigo-500"></textarea>
         </div>
-
-        <div class="flex items-center justify-end pt-2">
+        <div class="flex justify-end pt-1">
           <button id="startBatchBtn"
             class="bg-indigo-600 hover:bg-indigo-500 text-white font-medium px-5 py-1.5 rounded shadow text-sm transition">
             Start Batch Run
           </button>
         </div>
-      </div>
+      </section>
     </div>
 
     <!-- Live Status & Progress Bar -->
@@ -208,23 +224,26 @@
     </div>
 
     <!-- Aggregate Summary Cards -->
-    <div id="summaryCards" class="hidden grid grid-cols-2 sm:grid-cols-4 gap-4">
+    <div id="summaryCards" class="hidden grid grid-cols-2 sm:grid-cols-4 gap-3">
       <div class="bg-surface-800 border border-surface-700 p-3 rounded-lg text-center">
-        <span class="text-[11px] text-slate-400 uppercase">Avg TTFT</span>
-        <div id="aggTtft" class="text-xl font-mono font-bold text-emerald-400 mt-1">--</div>
+        <span class="text-[11px] text-slate-400 uppercase">Avg first-token wait</span>
+        <div id="aggTtft" class="text-lg font-mono font-bold text-emerald-400 mt-1">--</div>
+        <span class="text-[10px] text-slate-500">per sample</span>
       </div>
       <div class="bg-surface-800 border border-surface-700 p-3 rounded-lg text-center">
-        <span class="text-[11px] text-slate-400 uppercase">Avg Token Rate</span>
-        <div id="aggTps" class="text-xl font-mono font-bold text-sky-400 mt-1">--</div>
+        <span class="text-[11px] text-slate-400 uppercase">Avg generation speed</span>
+        <div id="aggTps" class="text-lg font-mono font-bold text-sky-400 mt-1">--</div>
+        <span class="text-[10px] text-slate-500">per sample</span>
       </div>
       <div class="bg-surface-800 border border-surface-700 p-3 rounded-lg text-center">
-        <span class="text-[11px] text-slate-400 uppercase">Cluster Throughput</span>
-        <div id="aggClusterTps" class="text-xl font-mono font-bold text-indigo-400 mt-1">--</div>
-        <span class="text-[9px] text-slate-500">total tok / total sec</span>
+        <span class="text-[11px] text-slate-400 uppercase">Total throughput</span>
+        <div id="aggClusterTps" class="text-lg font-mono font-bold text-indigo-400 mt-1">--</div>
+        <span class="text-[10px] text-slate-500">all workers combined</span>
       </div>
       <div class="bg-surface-800 border border-surface-700 p-3 rounded-lg text-center">
-        <span class="text-[11px] text-slate-400 uppercase">Success / Fail</span>
-        <div id="aggCounts" class="text-xl font-mono font-bold text-slate-200 mt-1">-- / --</div>
+        <span class="text-[11px] text-slate-400 uppercase">Success / failed</span>
+        <div id="aggCounts" class="text-lg font-mono font-bold text-slate-200 mt-1">-- / --</div>
+        <span class="text-[10px] text-slate-500">samples</span>
       </div>
     </div>
 
@@ -234,17 +253,26 @@
         <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Sample Results</h3>
         <span class="text-[11px] text-slate-500 font-mono">Live Stream</span>
       </div>
-      <div class="overflow-x-auto max-h-[500px]">
-        <table class="w-full text-left text-xs font-mono">
-          <thead class="bg-surface-900/60 text-slate-400 border-b border-surface-700">
+      <div class="overflow-x-auto max-h-[520px]">
+        <table class="w-full text-left text-xs font-mono table-fixed">
+          <colgroup>
+            <col class="w-12">
+            <col class="w-[22%]">
+            <col>
+            <col class="w-20">
+            <col class="w-20">
+            <col class="w-20">
+            <col class="w-20">
+          </colgroup>
+          <thead class="bg-surface-900/60 text-slate-400 border-b border-surface-700 sticky top-0">
             <tr>
-              <th class="p-3 w-12">#</th>
-              <th class="p-3 w-72">Prompt</th>
-              <th class="p-3">Generated Output</th>
-              <th class="p-3 w-24">TTFT</th>
-              <th class="p-3 w-28">Decode TPS</th>
-              <th class="p-3 w-24">Tokens</th>
-              <th class="p-3 w-20">Status</th>
+              <th class="p-2.5 font-medium">#</th>
+              <th class="p-2.5 font-medium">Prompt</th>
+              <th class="p-2.5 font-medium">Generated Output</th>
+              <th class="p-2.5 font-medium text-right">TTFT</th>
+              <th class="p-2.5 font-medium text-right">Speed</th>
+              <th class="p-2.5 font-medium text-right">Tokens</th>
+              <th class="p-2.5 font-medium text-center">Status</th>
             </tr>
           </thead>
           <tbody id="resultsTableBody" class="divide-y divide-surface-700 text-slate-300">

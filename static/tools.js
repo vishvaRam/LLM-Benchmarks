@@ -5,6 +5,9 @@ document.addEventListener("DOMContentLoaded", () => {
   const concurrencyInput = document.getElementById("concurrencyInput");
   const maxTokens = document.getElementById("maxTokens");
   const reasoningEffort = document.getElementById("reasoningEffort");
+  const thinkingBudget = document.getElementById("thinkingBudget");
+  const warmupRequests = document.getElementById("warmupRequests");
+  const runStatus = document.getElementById("runStatus");
   const presetBadge = document.getElementById("presetBadge");
 
   const datasetName = document.getElementById("datasetName");
@@ -62,11 +65,11 @@ document.addEventListener("DOMContentLoaded", () => {
     btn.onclick = () => {
       presetButtons.forEach((b) => {
         b.className =
-          "preset-btn text-[11px] bg-surface-700 hover:bg-surface-600 border border-surface-600 px-2.5 py-1 rounded text-amber-300 transition";
+          "preset-btn text-[11px] bg-surface-700 hover:bg-surface-600 border border-surface-600 px-2.5 py-0.5 rounded text-amber-300 transition cursor-pointer";
         b.setAttribute("aria-pressed", "false");
       });
       btn.className =
-        "preset-btn text-[11px] bg-amber-600 text-white font-medium border border-amber-500 px-2.5 py-1 rounded transition";
+        "preset-btn text-[11px] bg-amber-600 text-white font-medium border border-amber-500 px-2.5 py-0.5 rounded transition cursor-pointer";
       btn.setAttribute("aria-pressed", "true");
 
       datasetName.value = btn.dataset.ds;
@@ -264,6 +267,7 @@ document.addEventListener("DOMContentLoaded", () => {
     startBenchmarkBtn.disabled = true;
     statStatus.textContent = "Running...";
     statStatus.className = "text-2xl font-mono font-bold text-amber-400 mt-1";
+    if (runStatus) runStatus.textContent = "";
     statAccuracy.textContent = "--%";
     statFraction.textContent = `0 / ${count} correct`;
     statTtft.textContent = "-- ms";
@@ -296,6 +300,10 @@ document.addEventListener("DOMContentLoaded", () => {
       parameters: {
         model: model,
         max_tokens: parseInt(maxTokens.value),
+        thinking_budget_tokens: thinkingBudget?.value
+          ? parseInt(thinkingBudget.value)
+          : null,
+        warmup_requests: parseInt(warmupRequests?.value || "0") || 0,
       },
       enable_thinking: thinkingToggle ? thinkingToggle.checked : false,
       concurrency_limit: parseInt(concurrencyInput.value),
@@ -341,7 +349,10 @@ document.addEventListener("DOMContentLoaded", () => {
           try {
             const data = JSON.parse(jsonStr);
 
-            if (data.type === "sample_completed") {
+            if (data.type === "status") {
+              if (runStatus) runStatus.textContent = data.message || "";
+            } else if (data.type === "sample_completed") {
+              if (runStatus) runStatus.textContent = "";
               const res = data.result;
               evaluatedResults[res.index] = res;
 
@@ -390,6 +401,7 @@ document.addEventListener("DOMContentLoaded", () => {
     } finally {
       clearInterval(timer);
       startBenchmarkBtn.disabled = false;
+      if (runStatus) runStatus.textContent = "";
     }
   });
 

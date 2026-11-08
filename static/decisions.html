@@ -149,11 +149,12 @@
                 </div>
 
                 <!-- PDF page picker (shown once a PDF is uploaded) -->
-                <div id="pdfOptionsContainer" class="hidden flex-col gap-2 bg-surface-900 p-2.5 rounded-md border border-surface-700">
+                <div id="pdfOptionsContainer"
+                    class="hidden flex-col gap-2 bg-surface-900 p-2.5 rounded-md border border-surface-700">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div class="flex items-center gap-2 text-xs text-slate-300">
-                            <span
-                                data-pdf-badge class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono bg-red-950/80 text-red-400 border border-red-800/60 font-semibold uppercase">PDF</span>
+                            <span data-pdf-badge
+                                class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono bg-red-950/80 text-red-400 border border-red-800/60 font-semibold uppercase">PDF</span>
                             <span data-pdf-header class="text-slate-400">Choose the page range to send</span>
                         </div>
                         <div class="flex items-center gap-2">
@@ -184,10 +185,11 @@
                             </div>
                         </div>
                     </div>
-                    <div data-pdf-grid class="grid grid-cols-4 sm:grid-cols-6 gap-1.5 max-h-56 overflow-y-auto pr-1"></div>
+                    <div data-pdf-grid class="grid grid-cols-4 sm:grid-cols-6 gap-1.5 max-h-56 overflow-y-auto pr-1">
+                    </div>
                     <p class="text-[11px] font-mono text-slate-400 min-h-[14px]">
-                      <span data-pdf-source class="truncate"></span>
-                      <span data-pdf-status></span>
+                        <span data-pdf-source class="truncate"></span>
+                        <span data-pdf-status></span>
                     </p>
                 </div>
 
@@ -341,7 +343,8 @@
         <div
             class="bg-surface-800 border border-surface-700 rounded-lg max-w-lg w-full p-6 space-y-4 shadow-xl max-h-[90vh] overflow-y-auto">
             <div class="flex items-center justify-between">
-                <h3 id="templateModalTitle" class="text-sm font-bold text-white uppercase tracking-wider">Manage Decision Presets (JSON)</h3>
+                <h3 id="templateModalTitle" class="text-sm font-bold text-white uppercase tracking-wider">Manage
+                    Decision Presets (JSON)</h3>
                 <button id="closeTemplateModalBtn" class="text-slate-400 hover:text-white text-lg">&times;</button>
             </div>
 
@@ -354,7 +357,8 @@
             <div id="tplEditBanner"
                 class="hidden flex items-center justify-between gap-2 text-[11px] font-mono text-amber-300 bg-amber-950/50 border border-amber-800/70 rounded px-2.5 py-1.5">
                 <span id="tplEditBannerText" class="truncate"></span>
-                <button type="button" id="cancelTplEditBtn" class="text-amber-200 hover:text-white shrink-0">Cancel</button>
+                <button type="button" id="cancelTplEditBtn"
+                    class="text-amber-200 hover:text-white shrink-0">Cancel</button>
             </div>
 
             <div class="space-y-3">
@@ -394,12 +398,14 @@
                             class="text-xs text-slate-400 hover:text-red-400 px-2 hidden">&times; Clear</button>
                     </div>
                     <!-- PDF page picker for the preset's sample evidence -->
-                    <div id="tplPdfContainer" class="hidden flex-col gap-2 bg-surface-900 p-2 rounded border border-surface-700">
+                    <div id="tplPdfContainer"
+                        class="hidden flex-col gap-2 bg-surface-900 p-2 rounded border border-surface-700">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <div class="flex items-center gap-2 text-xs text-slate-300">
-                                <span
-                                    data-pdf-badge class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono bg-red-950/80 text-red-400 border border-red-800/60 font-semibold uppercase">PDF</span>
-                                <span data-pdf-header class="text-slate-400">Choose the sample page range to store</span>
+                                <span data-pdf-badge
+                                    class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono bg-red-950/80 text-red-400 border border-red-800/60 font-semibold uppercase">PDF</span>
+                                <span data-pdf-header class="text-slate-400">Choose the sample page range to
+                                    store</span>
                             </div>
                             <div class="flex items-center gap-2">
                                 <div class="flex items-center gap-1.5 text-xs text-slate-300">
@@ -429,7 +435,8 @@
                                 </div>
                             </div>
                         </div>
-                        <div data-pdf-grid class="grid grid-cols-5 sm:grid-cols-7 gap-1.5 max-h-44 overflow-y-auto pr-1"></div>
+                        <div data-pdf-grid
+                            class="grid grid-cols-5 sm:grid-cols-7 gap-1.5 max-h-44 overflow-y-auto pr-1"></div>
                         <p class="text-[11px] font-mono text-slate-400 min-h-[14px]">
                             <span data-pdf-source class="truncate"></span>
                             <span data-pdf-status></span>

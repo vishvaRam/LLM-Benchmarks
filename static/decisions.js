@@ -64,11 +64,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Highlights the active preset chip; the badge stays a plain "Preset Loaded" marker.
   function markActiveTemplate(id) {
-    document.querySelectorAll("#templateChips [data-template-id]").forEach((el) => {
-      const isActive = el.dataset.templateId === id;
-      el.className = isActive ? CHIP_ACTIVE_CLASS : CHIP_IDLE_CLASS;
-      el.setAttribute("aria-pressed", String(isActive));
-    });
+    document
+      .querySelectorAll("#templateChips [data-template-id]")
+      .forEach((el) => {
+        const isActive = el.dataset.templateId === id;
+        el.className = isActive ? CHIP_ACTIVE_CLASS : CHIP_IDLE_CLASS;
+        el.setAttribute("aria-pressed", String(isActive));
+      });
 
     if (id) {
       templateBadge.classList.remove("hidden");
@@ -369,7 +371,8 @@ document.addEventListener("DOMContentLoaded", () => {
     editingTemplateId = null;
     if (tplEditBanner) tplEditBanner.classList.add("hidden");
     if (cancelTplEditBtn2) cancelTplEditBtn2.classList.add("hidden");
-    if (templateModalTitle) templateModalTitle.textContent = "Manage Decision Presets (JSON)";
+    if (templateModalTitle)
+      templateModalTitle.textContent = "Manage Decision Presets (JSON)";
     if (saveTemplateBtn) saveTemplateBtn.textContent = saveTemplateLabel;
     clearDecisionTemplateForm();
   }
@@ -411,7 +414,8 @@ document.addEventListener("DOMContentLoaded", () => {
       ? `Editing default preset: ${t.name} (saved as your own copy)`
       : `Editing: ${t.name}`;
     if (cancelTplEditBtn2) cancelTplEditBtn2.classList.remove("hidden");
-    if (templateModalTitle) templateModalTitle.textContent = "Edit Decision Preset";
+    if (templateModalTitle)
+      templateModalTitle.textContent = "Edit Decision Preset";
     if (saveTemplateBtn) saveTemplateBtn.textContent = "Update preset";
   }
 
@@ -618,8 +622,10 @@ document.addEventListener("DOMContentLoaded", () => {
         questions: parsedQuestions,
         sample_images: tplAttachedImages.length > 0 ? tplAttachedImages : null,
         // Only a PDF sample has page numbers; kept in the same order as the images.
-        sample_pages: tplSelectedPages.length > 0 ? tplSelectedPages.slice() : null,
-        sample_pdf_name: tplSelectedPages.length > 0 ? tplSelectedPdfName : null,
+        sample_pages:
+          tplSelectedPages.length > 0 ? tplSelectedPages.slice() : null,
+        sample_pdf_name:
+          tplSelectedPages.length > 0 ? tplSelectedPdfName : null,
       };
 
       const res = await fetch("/decision/templates", {

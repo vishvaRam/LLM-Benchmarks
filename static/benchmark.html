@@ -200,6 +200,16 @@
               class="w-4 h-4 text-emerald-500 rounded bg-surface-900 border-surface-600">
             <span>Enable Reasoning / Thinking</span>
           </label>
+          <div class="flex items-center justify-between gap-2">
+            <label for="warmupRequests" class="text-xs text-slate-300">Warmup runs first</label>
+            <input type="number" id="warmupRequests" value="0" min="0" max="20"
+              title="Throwaway requests sent before the timed run to warm the server; their time is not counted"
+              class="w-20 bg-surface-900 border border-surface-600 rounded px-2.5 py-1 text-sm text-slate-200 focus:outline-none">
+          </div>
+          <p class="text-[10px] text-slate-500 leading-snug">
+            Warmup runs are discarded: they pay the server's cold-start cost so the measured request doesn't.
+            Keep at 0 to time a single, uncached request.
+          </p>
         </div>
       </div>
 
@@ -209,36 +219,73 @@
     <section class="lg:col-span-8 p-6 flex flex-col space-y-6 overflow-y-auto max-h-[calc(100vh-61px)]">
 
       <!-- Metrics Dashboard -->
-      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-        <div class="bg-surface-800 border border-surface-700 p-3 rounded-lg text-center">
-          <span class="text-[11px] font-medium text-slate-400 uppercase">TTFT</span>
-          <div id="statTtft" class="text-xl font-mono font-bold text-emerald-400 mt-1">--</div>
-          <span class="text-[10px] text-slate-500">Time to first token</span>
+      <div class="space-y-2">
+        <!-- End-to-end summary -->
+        <div class="flex items-center gap-3 flex-wrap">
+          <div class="flex items-baseline gap-2 bg-surface-800 border border-surface-700 px-3 py-2 rounded-lg">
+            <span class="text-[11px] font-medium text-slate-400 uppercase">Total time</span>
+            <span id="statLatency" class="text-lg font-mono font-bold text-amber-400">--</span>
+            <span class="text-[10px] text-slate-500">request sent → last token</span>
+          </div>
+          <span id="tokenSourceBadge"
+            class="hidden text-[10px] px-2 py-0.5 rounded bg-amber-950 text-amber-400 border border-amber-800"></span>
         </div>
-        <div class="bg-surface-800 border border-surface-700 p-3 rounded-lg text-center">
-          <span class="text-[11px] font-medium text-slate-400 uppercase">Decode Rate</span>
-          <div id="statThroughput" class="text-xl font-mono font-bold text-sky-400 mt-1">--</div>
-          <span class="text-[10px] text-slate-500">tokens / sec</span>
+
+        <!-- Speed -->
+        <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 pt-2">Speed</h2>
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="bg-surface-800 border border-surface-700 p-3 rounded-lg text-center">
+            <span class="text-[11px] font-medium text-slate-400 uppercase">First token wait (TTFT)</span>
+            <div id="statTtft" class="text-xl font-mono font-bold text-emerald-400 mt-1">--</div>
+            <span class="text-[10px] text-slate-500">Prompt read; output not started yet</span>
+          </div>
+          <div class="bg-surface-800 border border-surface-700 p-3 rounded-lg text-center">
+            <span class="text-[11px] font-medium text-slate-400 uppercase">Generation speed</span>
+            <div id="statThroughput" class="text-xl font-mono font-bold text-sky-400 mt-1">--</div>
+            <span class="text-[10px] text-slate-500">Tokens written per second</span>
+          </div>
+          <div class="bg-surface-800 border border-surface-700 p-3 rounded-lg text-center">
+            <span class="text-[11px] font-medium text-slate-400 uppercase">Average gap</span>
+            <div id="statItlAvg" class="text-xl font-mono font-bold text-indigo-400 mt-1">--</div>
+            <span class="text-[10px] text-slate-500">Mean pause between tokens</span>
+          </div>
+          <div class="bg-surface-800 border border-surface-700 p-3 rounded-lg text-center">
+            <span class="text-[11px] font-medium text-slate-400 uppercase">Typical / slowest gaps</span>
+            <div id="statItlPercentiles" class="text-lg font-mono font-bold text-indigo-300 mt-1.5">--</div>
+            <span class="text-[10px] text-slate-500">50% and 95% of gaps fall under these</span>
+          </div>
         </div>
-        <div class="bg-surface-800 border border-surface-700 p-3 rounded-lg text-center">
-          <span class="text-[11px] font-medium text-slate-400 uppercase">Latency (E2E)</span>
-          <div id="statLatency" class="text-xl font-mono font-bold text-amber-400 mt-1">--</div>
-          <span class="text-[10px] text-slate-500">Total duration</span>
+
+        <!-- Tokens -->
+        <div class="flex items-center justify-between pt-2">
+          <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Tokens</h2>
+          <div class="text-[11px] text-slate-400 font-mono"
+            title="How fast the model read the prompt: prompt tokens ÷ first-token wait">
+            Prompt read speed:
+            <span id="statPrefill" class="text-cyan-300">--</span>
+          </div>
         </div>
-        <div class="bg-surface-800 border border-surface-700 p-3 rounded-lg text-center">
-          <span class="text-[11px] font-medium text-slate-400 uppercase">ITL (Avg)</span>
-          <div id="statItlAvg" class="text-xl font-mono font-bold text-indigo-400 mt-1">--</div>
-          <span class="text-[10px] text-slate-500">Inter-token latency</span>
-        </div>
-        <div class="bg-surface-800 border border-surface-700 p-3 rounded-lg text-center">
-          <span class="text-[11px] font-medium text-slate-400 uppercase">ITL P50 / P95</span>
-          <div id="statItlPercentiles" class="text-sm font-mono font-bold text-indigo-300 mt-2">-- / --</div>
-          <span class="text-[10px] text-slate-500">Median / Spike</span>
-        </div>
-        <div class="bg-surface-800 border border-surface-700 p-3 rounded-lg text-center">
-          <span class="text-[11px] font-medium text-slate-400 uppercase">Tokens (Tot/Thk)</span>
-          <div id="statTokens" class="text-sm font-mono font-bold text-purple-300 mt-2">-- / --</div>
-          <span class="text-[10px] text-slate-500">Total vs Reasoning</span>
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="bg-surface-800 border border-surface-700 p-3 rounded-lg text-center">
+            <span class="text-[11px] font-medium text-slate-400 uppercase">Prompt tokens</span>
+            <div id="statPromptTokens" class="text-xl font-mono font-bold text-cyan-400 mt-1">--</div>
+            <span id="statPromptNote" class="text-[10px] text-slate-500">Input tokens the model read</span>
+          </div>
+          <div class="bg-surface-800 border border-surface-700 p-3 rounded-lg text-center">
+            <span class="text-[11px] font-medium text-slate-400 uppercase">Generated tokens</span>
+            <div id="statOutputTokens" class="text-xl font-mono font-bold text-purple-300 mt-1">--</div>
+            <span class="text-[10px] text-slate-500">Reasoning + answer, from server usage</span>
+          </div>
+          <div class="bg-surface-800 border border-surface-700 p-3 rounded-lg text-center">
+            <span class="text-[11px] font-medium text-slate-400 uppercase">Reasoning tokens</span>
+            <div id="statThinkingTokens" class="text-xl font-mono font-bold text-fuchsia-300 mt-1">--</div>
+            <span id="statThinkingNote" class="text-[10px] text-slate-500">Part of generated</span>
+          </div>
+          <div class="bg-surface-800 border border-surface-700 p-3 rounded-lg text-center">
+            <span class="text-[11px] font-medium text-slate-400 uppercase">Answer tokens</span>
+            <div id="statContentTokens" class="text-xl font-mono font-bold text-emerald-300 mt-1">--</div>
+            <span id="statContentNote" class="text-[10px] text-slate-500">Generated − reasoning</span>
+          </div>
         </div>
       </div>
 
@@ -292,11 +339,12 @@
           </div>
 
           <!-- Row 2: PDF page picker (Only shown once a PDF is uploaded) -->
-          <div id="pdfOptionsContainer" class="hidden flex-col gap-2 bg-surface-800 p-2.5 rounded-md border border-surface-700">
+          <div id="pdfOptionsContainer"
+            class="hidden flex-col gap-2 bg-surface-800 p-2.5 rounded-md border border-surface-700">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex items-center gap-2 text-xs text-slate-300">
-                <span
-                  data-pdf-badge class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono bg-red-950/80 text-red-400 border border-red-800/60 font-semibold uppercase">PDF</span>
+                <span data-pdf-badge
+                  class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono bg-red-950/80 text-red-400 border border-red-800/60 font-semibold uppercase">PDF</span>
                 <span id="pdfHeaderLabel" data-pdf-header class="text-slate-400">Choose the page range to send</span>
               </div>
               <div class="flex items-center gap-2">
@@ -330,8 +378,7 @@
               </div>
             </div>
 
-            <div data-pdf-grid
-              class="grid grid-cols-4 sm:grid-cols-6 gap-1.5 max-h-56 overflow-y-auto pr-1"></div>
+            <div data-pdf-grid class="grid grid-cols-4 sm:grid-cols-6 gap-1.5 max-h-56 overflow-y-auto pr-1"></div>
 
             <p class="text-[11px] font-mono text-slate-400 min-h-[14px]">
               <span data-pdf-source class="truncate"></span>
@@ -355,7 +402,8 @@
           </div>
         </div>
 
-        <div class="flex justify-end pt-2">
+        <div class="flex items-center justify-end gap-3 pt-2">
+          <span id="runStatus" class="text-[11px] text-slate-400 font-mono"></span>
           <button id="runBtn"
             class="bg-emerald-600 hover:bg-emerald-500 text-white font-medium px-6 py-2 rounded shadow transition flex items-center gap-2">
             <svg id="btnSpinner" class="animate-spin -ml-1 mr-2 h-4 w-4 text-white hidden" fill="none"
@@ -373,7 +421,7 @@
         <details id="thinkingContainer" class="hidden bg-surface-800 border border-surface-700 rounded-lg p-3 group">
           <summary
             class="text-xs font-semibold uppercase tracking-wider text-purple-400 cursor-pointer list-none flex items-center justify-between">
-            <span>&bull; Reasoning Trace (<span id="thinkingTokenCount">0</span> tokens)</span>
+            <span>&bull; Reasoning Trace</span>
             <span class="text-slate-500 text-[10px] group-open:rotate-180 transition">&or;</span>
           </summary>
           <div id="thinkingOutput"
@@ -383,10 +431,8 @@
 
         <div class="bg-surface-800 border border-surface-700 rounded-lg p-4">
           <div class="flex items-center justify-between mb-2">
-            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">
               <span>Model Output</span>
-              <span class="text-slate-500 font-mono font-normal text-[11px]">(<span id="contentTokenCount">0</span>
-                tokens)</span>
             </h3>
             <div class="flex items-center gap-2">
               <span id="finishBadge" class="text-[10px] font-mono text-slate-500"></span>
@@ -413,7 +459,8 @@
     class="fixed inset-0 bg-black/70 backdrop-blur-sm hidden flex items-center justify-center z-50 p-4">
     <div class="bg-surface-800 border border-surface-700 rounded-lg max-w-md w-full p-6 space-y-4 shadow-xl">
       <div class="flex items-center justify-between">
-        <h3 id="configModalTitle" class="text-sm font-bold text-white uppercase tracking-wider">Save Endpoint to JSON</h3>
+        <h3 id="configModalTitle" class="text-sm font-bold text-white uppercase tracking-wider">Save Endpoint to JSON
+        </h3>
         <button id="closeConfigModalBtn" class="text-slate-400 hover:text-white text-lg">&times;</button>
       </div>
 
@@ -451,8 +498,8 @@
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 border-t border-surface-700/60">
           <div>
-            <label class="block text-xs text-slate-400 mb-1">Context Window <span
-                class="text-slate-500">(all models)</span></label>
+            <label class="block text-xs text-slate-400 mb-1">Context Window <span class="text-slate-500">(all
+                models)</span></label>
             <input type="number" id="epContextWindow" value="32768"
               class="w-full bg-surface-900 border border-surface-600 rounded px-3 py-1.5 text-sm text-slate-200">
           </div>
@@ -490,7 +537,8 @@
     <div
       class="bg-surface-800 border border-surface-700 rounded-lg max-w-lg w-full p-6 space-y-4 shadow-xl max-h-[90vh] overflow-y-auto">
       <div class="flex items-center justify-between">
-        <h3 id="templateModalTitle" class="text-sm font-bold text-white uppercase tracking-wider">Manage Presets (JSON)</h3>
+        <h3 id="templateModalTitle" class="text-sm font-bold text-white uppercase tracking-wider">Manage Presets (JSON)
+        </h3>
         <button id="closeTemplateModalBtn" class="text-slate-400 hover:text-white text-lg">&times;</button>
       </div>
 
@@ -549,11 +597,12 @@
             </div>
 
             <!-- PDF page picker for the preset's sample attachment -->
-            <div id="tplPdfContainer" class="hidden flex-col gap-2 bg-surface-900 p-2 rounded border border-surface-700">
+            <div id="tplPdfContainer"
+              class="hidden flex-col gap-2 bg-surface-900 p-2 rounded border border-surface-700">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex items-center gap-2 text-xs text-slate-300">
-                  <span
-                    data-pdf-badge class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono bg-red-950/80 text-red-400 border border-red-800/60 font-semibold uppercase">PDF</span>
+                  <span data-pdf-badge
+                    class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono bg-red-950/80 text-red-400 border border-red-800/60 font-semibold uppercase">PDF</span>
                   <span data-pdf-header class="text-slate-400">Choose the sample page range to store</span>
                 </div>
                 <div class="flex items-center gap-2">
@@ -586,8 +635,7 @@
                   </div>
                 </div>
               </div>
-              <div data-pdf-grid
-                class="grid grid-cols-5 sm:grid-cols-7 gap-1.5 max-h-44 overflow-y-auto pr-1"></div>
+              <div data-pdf-grid class="grid grid-cols-5 sm:grid-cols-7 gap-1.5 max-h-44 overflow-y-auto pr-1"></div>
               <p class="text-[11px] font-mono text-slate-400 min-h-[14px]">
                 <span data-pdf-source class="truncate"></span>
                 <span data-pdf-status></span>

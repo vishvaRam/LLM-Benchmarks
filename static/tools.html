@@ -72,124 +72,146 @@
 
   <main class="flex-1 max-w-7xl w-full mx-auto p-6 space-y-6">
 
-    <!-- Top Config Row -->
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 bg-surface-800 p-5 rounded-lg border border-surface-700">
+    <!-- Setup Controls: three balanced cards -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
 
-      <!-- Target Configuration -->
-      <div class="space-y-3">
-        <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Target Endpoint &amp; Model</h2>
+      <!-- 1. Target & Model -->
+      <section class="bg-surface-800 p-4 rounded-lg border border-surface-700 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">1. Target &amp; Model</h2>
+          <span class="text-[10px] text-slate-500 font-mono">Endpoint</span>
+        </div>
         <div>
-          <label class="block text-xs text-slate-400 mb-1">Target Endpoint</label>
+          <label for="endpointSelect" class="block text-xs text-slate-400 mb-1">Registered Endpoint</label>
           <select id="endpointSelect"
             class="w-full bg-surface-900 border border-surface-600 rounded px-3 py-1.5 text-sm text-slate-200 focus:outline-none focus:border-amber-500"></select>
         </div>
         <div>
-          <label class="block text-xs text-slate-400 mb-1">Model ID</label>
+          <label for="modelInput" class="block text-xs text-slate-400 mb-1">Model Name</label>
           <input type="text" id="modelInput"
             class="w-full bg-surface-900 border border-surface-600 rounded px-3 py-1.5 text-sm text-slate-200 font-mono focus:outline-none focus:border-amber-500">
           <div id="modelChips" class="flex flex-wrap gap-1.5 mt-2"></div>
         </div>
-        <div class="grid grid-cols-2 gap-3 pt-1">
+        <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs text-slate-400 mb-1">Concurrency</label>
-            <input type="number" id="concurrencyInput" value="4" min="1" max="16"
-              class="w-full bg-surface-900 border border-surface-600 rounded px-2.5 py-1 text-sm text-slate-200 focus:outline-none focus:border-amber-500">
+            <label for="concurrencyInput" class="block text-xs text-slate-400 mb-1">Concurrency</label>
+            <input type="number" id="concurrencyInput" value="4" min="1" max="16" title="How many scenarios run at once"
+              class="w-full bg-surface-900 border border-surface-600 rounded px-2.5 py-1 text-sm text-slate-200 font-mono focus:outline-none focus:border-amber-500">
           </div>
           <div>
-            <label class="block text-xs text-slate-400 mb-1">Max Tokens</label>
-            <input type="number" id="maxTokens" value="512"
-              class="w-full bg-surface-900 border border-surface-600 rounded px-2.5 py-1 text-sm text-slate-200 focus:outline-none focus:border-amber-500">
+            <label for="maxTokens" class="block text-xs text-slate-400 mb-1">Max Tokens</label>
+            <input type="number" id="maxTokens" value="2048"
+              title="Per scenario, shared by reasoning and the answer. Too low with thinking on leaves no room for an answer."
+              class="w-full bg-surface-900 border border-surface-600 rounded px-2.5 py-1 text-sm text-slate-200 font-mono focus:outline-none focus:border-amber-500">
           </div>
         </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 items-end">
-          <div>
-            <label for="reasoningEffort" class="block text-xs text-slate-400 mb-1">Reasoning Effort</label>
-            <select id="reasoningEffort"
-              class="w-full bg-surface-900 border border-surface-600 rounded px-2.5 py-1 text-xs text-slate-200 font-mono focus:outline-none focus:border-amber-500">
-              <option value="low" selected>low</option>
-              <option value="medium">medium</option>
-              <option value="high">high</option>
-              <option value="xhigh">xhigh</option>
-            </select>
-          </div>
-          <label class="flex items-center space-x-2 text-xs text-slate-300 cursor-pointer select-none">
-            <input type="checkbox" id="thinkingToggle"
-              class="w-4 h-4 text-amber-500 rounded bg-surface-900 border-surface-600 cursor-pointer">
-            <span>Enable Thinking / Reasoning</span>
-          </label>
-        </div>
-      </div>
+      </section>
 
-      <!-- Dataset & Presets (Clean Single Container) -->
-      <div class="space-y-3">
+      <!-- 2. Dataset -->
+      <section class="bg-surface-800 p-4 rounded-lg border border-surface-700 space-y-3">
         <div class="flex items-center justify-between">
-          <div class="flex items-center gap-2">
-            <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Dataset &amp; Scenarios</h2>
-            <span id="presetBadge" class="text-[10px] text-amber-400 font-mono hidden">Preset Loaded</span>
-          </div>
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">2. Dataset</h2>
           <span class="text-[10px] text-slate-500 font-mono">Hugging Face Serverless</span>
         </div>
 
-        <!-- Public Unauthenticated Tool Calling Presets -->
         <div class="flex flex-wrap gap-1.5">
           <button type="button"
-            class="preset-btn text-[11px] bg-amber-600 text-white font-medium border border-amber-500 px-2.5 py-1 rounded transition cursor-pointer"
-            data-ds="Team-ACE/ToolACE" data-split="train" data-cfg="default">Team-ACE ToolACE (11k)</button>
+            class="preset-btn text-[11px] bg-amber-600 text-white font-medium border border-amber-500 px-2.5 py-0.5 rounded transition cursor-pointer"
+            data-ds="Team-ACE/ToolACE" data-split="train" data-cfg="default">ToolACE</button>
 
           <button type="button"
-            class="preset-btn text-[11px] bg-surface-700 hover:bg-surface-600 border border-surface-600 px-2.5 py-1 rounded text-amber-300 transition cursor-pointer"
+            class="preset-btn text-[11px] bg-surface-700 hover:bg-surface-600 border border-surface-600 px-2.5 py-0.5 rounded text-amber-300 transition cursor-pointer"
             data-ds="glaiveai/glaive-function-calling-v2" data-split="train" data-cfg="default">Glaive v2</button>
 
           <button type="button"
-            class="preset-btn text-[11px] bg-surface-700 hover:bg-surface-600 border border-surface-600 px-2.5 py-1 rounded text-amber-300 transition cursor-pointer"
-            data-ds="Mustafaege/qwen3.5-functioncalling-v1" data-split="train" data-cfg="default">Qwen3.5 FC
-            (112k)</button>
+            class="preset-btn text-[11px] bg-surface-700 hover:bg-surface-600 border border-surface-600 px-2.5 py-0.5 rounded text-amber-300 transition cursor-pointer"
+            data-ds="Mustafaege/qwen3.5-functioncalling-v1" data-split="train" data-cfg="default">Qwen3.5 FC</button>
         </div>
 
-
-        <div class="grid grid-cols-3 gap-3">
-          <div class="col-span-2">
-            <label class="block text-xs text-slate-400 mb-1">Hugging Face Repository</label>
-            <input type="text" id="datasetName" value="Team-ACE/ToolACE"
-              class="w-full bg-surface-900 border border-surface-600 rounded px-2.5 py-1 text-xs text-slate-200 font-mono focus:outline-none focus:border-amber-500">
-          </div>
+        <div>
+          <label for="datasetName" class="block text-xs text-slate-400 mb-1">Repository</label>
+          <input type="text" id="datasetName" value="Team-ACE/ToolACE"
+            class="w-full bg-surface-900 border border-surface-600 rounded px-2.5 py-1 text-xs text-slate-200 font-mono focus:outline-none focus:border-amber-500">
+        </div>
+        <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs text-slate-400 mb-1">Config / Subset</label>
+            <label for="datasetConfig" class="block text-xs text-slate-400 mb-1">Config / Subset</label>
             <input type="text" id="datasetConfig" value="default"
               class="w-full bg-surface-900 border border-surface-600 rounded px-2.5 py-1 text-xs text-slate-200 font-mono focus:outline-none focus:border-amber-500">
           </div>
-        </div>
-
-        <div class="grid grid-cols-3 gap-3">
           <div>
-            <label class="block text-xs text-slate-400 mb-1">Split</label>
+            <label for="datasetSplit" class="block text-xs text-slate-400 mb-1">Split</label>
             <input type="text" id="datasetSplit" value="train"
               class="w-full bg-surface-900 border border-surface-600 rounded px-2.5 py-1 text-xs text-slate-200 font-mono focus:outline-none focus:border-amber-500">
           </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs text-slate-400 mb-1">Samples</label>
-            <input type="number" id="numSamples" value="24" min="4" max="100"
-              class="w-full bg-surface-900 border border-surface-600 rounded px-2.5 py-1 text-xs text-slate-200 focus:outline-none focus:border-amber-500">
+            <label for="numSamples" class="block text-xs text-slate-400 mb-1"># of Samples</label>
+            <input type="number" id="numSamples" value="24" min="1" max="200"
+              class="w-full bg-surface-900 border border-surface-600 rounded px-2.5 py-1 text-xs text-slate-200 font-mono focus:outline-none focus:border-amber-500">
           </div>
           <div>
-            <label class="block text-xs text-slate-400 mb-1">Seed (optional)</label>
-            <input type="number" id="evalSeed" placeholder="random"
+            <label for="evalSeed" class="block text-xs text-slate-400 mb-1">Seed</label>
+            <input type="number" id="evalSeed" placeholder="blank = random"
               class="w-full bg-surface-900 border border-surface-600 rounded px-2.5 py-1 text-xs text-slate-200 font-mono focus:outline-none focus:border-amber-500">
           </div>
         </div>
-
-        <div class="flex justify-between items-center pt-2">
-          <label class="flex items-center space-x-2 text-xs text-slate-300 cursor-pointer select-none">
+        <div class="grid grid-cols-2 gap-3 items-center">
+          <label for="shuffleToggle"
+            class="flex items-center space-x-2 text-xs text-slate-300 cursor-pointer select-none">
             <input type="checkbox" id="shuffleToggle" checked
               class="w-4 h-4 text-amber-500 rounded bg-surface-900 border-surface-600 cursor-pointer">
-            <span>Shuffle &amp; Randomize Slice</span>
+            <span>Shuffle scenarios</span>
           </label>
+          <span id="presetBadge" class="text-[10px] text-amber-400 font-mono text-right hidden">Preset Loaded</span>
+        </div>
+      </section>
+
+      <!-- 3. Run Options -->
+      <section class="bg-surface-800 p-4 rounded-lg border border-surface-700 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">3. Run Options</h2>
+          <span class="text-[10px] text-slate-500 font-mono">Per run</span>
+        </div>
+        <div>
+          <label for="reasoningEffort" class="block text-xs text-slate-400 mb-1">Reasoning Effort</label>
+          <select id="reasoningEffort"
+            class="w-full bg-surface-900 border border-surface-600 rounded px-2.5 py-1 text-xs text-slate-200 font-mono focus:outline-none focus:border-amber-500">
+            <option value="low" selected>low</option>
+            <option value="medium">medium</option>
+            <option value="high">high</option>
+            <option value="xhigh">xhigh</option>
+          </select>
+        </div>
+        <div>
+          <label for="thinkingBudget" class="block text-xs text-slate-400 mb-1">Thinking Budget</label>
+          <input type="number" id="thinkingBudget" placeholder="blank = no limit"
+            title="Caps reasoning tokens per scenario. Reasoning shares Max Tokens with the answer, so leaving this blank with a low Max Tokens can leave no room for an answer."
+            class="w-full bg-surface-900 border border-surface-600 rounded px-2.5 py-1 text-xs text-slate-200 font-mono focus:outline-none focus:border-amber-500">
+        </div>
+        <div class="grid grid-cols-2 gap-3 items-center">
+          <label for="thinkingToggle"
+            class="flex items-center space-x-2 text-xs text-slate-300 cursor-pointer select-none">
+            <input type="checkbox" id="thinkingToggle" checked
+              class="w-4 h-4 text-amber-500 rounded bg-surface-900 border-surface-600 cursor-pointer">
+            <span>Enable reasoning</span>
+          </label>
+          <div>
+            <label for="warmupRequests" class="block text-xs text-slate-400 mb-1">Warmup runs</label>
+            <input type="number" id="warmupRequests" value="0" min="0" max="10"
+              title="Throwaway requests sent before the timed run; their time is not counted"
+              class="w-full bg-surface-900 border border-surface-600 rounded px-2.5 py-1 text-xs text-slate-200 font-mono focus:outline-none focus:border-amber-500">
+          </div>
+        </div>
+        <div class="flex items-center justify-end gap-3 pt-2">
+          <span id="runStatus" class="text-[11px] text-slate-400 font-mono"></span>
           <button id="startBenchmarkBtn"
-            class="bg-amber-600 hover:bg-amber-500 text-white font-medium px-6 py-2 rounded shadow text-sm transition flex items-center gap-2 cursor-pointer">
-            <span>Start Tool Benchmark</span>
+            class="bg-amber-600 hover:bg-amber-500 text-white font-medium px-5 py-1.5 rounded shadow text-sm transition flex items-center gap-2 cursor-pointer">
+            <span id="btnText">Start Tool Benchmark</span>
           </button>
         </div>
-      </div>
+      </section>
     </div>
 
     <!-- Telemetry Cards -->

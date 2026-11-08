@@ -21,6 +21,16 @@ document.addEventListener("DOMContentLoaded", () => {
   const topP = document.getElementById("topP");
   const maxTokens = document.getElementById("maxTokens");
   const thinkingBudget = document.getElementById("thinkingBudget");
+  const warmupRequests = document.getElementById("warmupRequests");
+  const statPrefill = document.getElementById("statPrefill");
+  const statPromptTokens = document.getElementById("statPromptTokens");
+  const statPromptNote = document.getElementById("statPromptNote");
+  const statOutputTokens = document.getElementById("statOutputTokens");
+  const statThinkingTokens = document.getElementById("statThinkingTokens");
+  const statThinkingNote = document.getElementById("statThinkingNote");
+  const statContentTokens = document.getElementById("statContentTokens");
+  const statContentNote = document.getElementById("statContentNote");
+  const tokenSourceBadge = document.getElementById("tokenSourceBadge");
   const streamToggle = document.getElementById("streamToggle");
   const thinkingToggle = document.getElementById("thinkingToggle");
   const reasoningEffort = document.getElementById("reasoningEffort");
@@ -28,18 +38,16 @@ document.addEventListener("DOMContentLoaded", () => {
   const runBtn = document.getElementById("runBtn");
   const btnSpinner = document.getElementById("btnSpinner");
   const btnText = document.getElementById("btnText");
+  const runStatus = document.getElementById("runStatus");
 
   const statTtft = document.getElementById("statTtft");
   const statThroughput = document.getElementById("statThroughput");
   const statLatency = document.getElementById("statLatency");
   const statItlAvg = document.getElementById("statItlAvg");
   const statItlPercentiles = document.getElementById("statItlPercentiles");
-  const statTokens = document.getElementById("statTokens");
 
   const thinkingContainer = document.getElementById("thinkingContainer");
   const thinkingOutput = document.getElementById("thinkingOutput");
-  const thinkingTokenCount = document.getElementById("thinkingTokenCount");
-  const contentTokenCount = document.getElementById("contentTokenCount");
   const responseOutput = document.getElementById("responseOutput");
   const finishBadge = document.getElementById("finishBadge");
   const rightPanel = document.querySelector("section.lg\\:col-span-8");
@@ -76,11 +84,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Highlights the active preset chip; the badge stays a plain "Preset Loaded" marker.
   function markActiveTemplate(id) {
-    document.querySelectorAll("#templateChips [data-template-id]").forEach((el) => {
-      const isActive = el.dataset.templateId === id;
-      el.className = isActive ? CHIP_ACTIVE_CLASS : CHIP_IDLE_CLASS;
-      el.setAttribute("aria-pressed", String(isActive));
-    });
+    document
+      .querySelectorAll("#templateChips [data-template-id]")
+      .forEach((el) => {
+        const isActive = el.dataset.templateId === id;
+        el.className = isActive ? CHIP_ACTIVE_CLASS : CHIP_IDLE_CLASS;
+        el.setAttribute("aria-pressed", String(isActive));
+      });
 
     if (id) {
       templateBadge.classList.remove("hidden");
@@ -214,8 +224,10 @@ document.addEventListener("DOMContentLoaded", () => {
     editingTemplateId = null;
     if (tplEditBanner) tplEditBanner.classList.add("hidden");
     if (cancelTplEditBtn2) cancelTplEditBtn2.classList.add("hidden");
-    if (templateModalTitle) templateModalTitle.textContent = "Manage Presets (JSON)";
-    if (saveTemplateBtn) saveTemplateBtn.textContent = "Save to data/templates.json";
+    if (templateModalTitle)
+      templateModalTitle.textContent = "Manage Presets (JSON)";
+    if (saveTemplateBtn)
+      saveTemplateBtn.textContent = "Save to data/templates.json";
     clearTemplateForm();
   }
 
@@ -527,8 +539,10 @@ document.addEventListener("DOMContentLoaded", () => {
         sample_image_url: tplAttachedImages[0] || null,
         sample_images: tplAttachedImages.length > 0 ? tplAttachedImages : null,
         // Only a PDF sample has page numbers; kept in the same order as the images.
-        sample_pages: tplSelectedPages.length > 0 ? tplSelectedPages.slice() : null,
-        sample_pdf_name: tplSelectedPages.length > 0 ? tplSelectedPdfName : null,
+        sample_pages:
+          tplSelectedPages.length > 0 ? tplSelectedPages.slice() : null,
+        sample_pdf_name:
+          tplSelectedPages.length > 0 ? tplSelectedPdfName : null,
         default_variables: existing?.default_variables || {},
       };
 
@@ -737,7 +751,8 @@ document.addEventListener("DOMContentLoaded", () => {
     editingEndpointId = null;
     if (epEditBanner) epEditBanner.classList.add("hidden");
     if (cancelEpEditBtn2) cancelEpEditBtn2.classList.add("hidden");
-    if (configModalTitle) configModalTitle.textContent = "Save Endpoint to JSON";
+    if (configModalTitle)
+      configModalTitle.textContent = "Save Endpoint to JSON";
     saveEndpointBtn.textContent = "Save to data/endpoints.json";
     clearEndpointForm();
   }
@@ -754,16 +769,23 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("epBaseUrl").value = ep.base_url || "";
     // Stored placeholder keys are not worth re-prompting for.
     document.getElementById("epApiKey").value =
-      ep.api_key && ep.api_key !== "none" && ep.api_key !== "EMPTY" ? ep.api_key : "";
-    document.getElementById("epModels").value = models.map((m) => m.id).join(", ");
-    document.getElementById("epContextWindow").value = first.context_window || 32768;
+      ep.api_key && ep.api_key !== "none" && ep.api_key !== "EMPTY"
+        ? ep.api_key
+        : "";
+    document.getElementById("epModels").value = models
+      .map((m) => m.id)
+      .join(", ");
+    document.getElementById("epContextWindow").value =
+      first.context_window || 32768;
     // Flags apply to newly added models; existing ones keep their own values on save.
-    document.getElementById("epSupportsThinking").checked = !!first.supports_thinking;
+    document.getElementById("epSupportsThinking").checked =
+      !!first.supports_thinking;
     document.getElementById("epIsVlm").checked = !!first.is_vlm;
 
     if (epEditBanner) epEditBanner.classList.remove("hidden");
     if (document.getElementById("epEditBannerText")) {
-      document.getElementById("epEditBannerText").textContent = `Editing: ${ep.name || ep.id}`;
+      document.getElementById("epEditBannerText").textContent =
+        `Editing: ${ep.name || ep.id}`;
     }
     if (cancelEpEditBtn2) cancelEpEditBtn2.classList.remove("hidden");
     if (configModalTitle) configModalTitle.textContent = "Edit Endpoint";
@@ -806,7 +828,8 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     const previousModels = editingEndpointId
-      ? (activeEndpoints.find((item) => item.id === editingEndpointId)?.models || [])
+      ? activeEndpoints.find((item) => item.id === editingEndpointId)?.models ||
+        []
       : [];
 
     const modelsList = document
@@ -982,18 +1005,22 @@ document.addEventListener("DOMContentLoaded", () => {
     runBtn.disabled = true;
     btnSpinner.classList.remove("hidden");
     btnText.textContent = "Benchmarking...";
+    if (runStatus) runStatus.textContent = "";
     responseOutput.textContent = "";
-    if (contentTokenCount) contentTokenCount.textContent = "0";
     thinkingContainer.classList.add("hidden");
     thinkingOutput.textContent = "";
-    thinkingTokenCount.textContent = "0";
 
     statTtft.textContent = "--";
     statThroughput.textContent = "--";
     statLatency.textContent = "--";
     statItlAvg.textContent = "--";
     statItlPercentiles.textContent = "-- / --";
-    statTokens.textContent = "-- / --";
+    if (statPromptTokens) statPromptTokens.textContent = "--";
+    if (statOutputTokens) statOutputTokens.textContent = "--";
+    if (statThinkingTokens) statThinkingTokens.textContent = "--";
+    if (statContentTokens) statContentTokens.textContent = "--";
+    if (statPrefill) statPrefill.textContent = "--";
+    if (tokenSourceBadge) tokenSourceBadge.classList.add("hidden");
     finishBadge.textContent = "";
 
     const activeImage = imageUrl.value.trim() || null;
@@ -1026,6 +1053,7 @@ document.addEventListener("DOMContentLoaded", () => {
         temperature: parseFloat(temperature.value),
         top_p: parseFloat(topP.value),
         max_tokens: parseInt(maxTokens.value),
+        warmup_requests: parseInt(warmupRequests?.value || "0") || 0,
       },
     };
 
@@ -1074,30 +1102,77 @@ document.addEventListener("DOMContentLoaded", () => {
               thinkingContainer.classList.remove("hidden");
               thinkingContainer.open = true;
               thinkingOutput.textContent += data.delta;
-              thinkingTokenCount.textContent =
-                (parseInt(thinkingTokenCount.textContent) || 0) + 1;
               // Auto-scroll reasoning trace to the bottom as it streams
               thinkingOutput.scrollTop = thinkingOutput.scrollHeight;
             } else if (data.type === "content") {
               responseOutput.textContent += data.delta;
-              if (contentTokenCount) {
-                contentTokenCount.textContent =
-                  (parseInt(contentTokenCount.textContent) || 0) + 1;
-                // Auto-scroll model output to the bottom as it streams
-                responseOutput.scrollTop = responseOutput.scrollHeight;
-              }
+              // Auto-scroll model output to the bottom as it streams
+              responseOutput.scrollTop = responseOutput.scrollHeight;
             } else if (data.type === "metrics") {
               const m = data.metrics;
-              statTtft.textContent = `${m.ttft_ms} ms`;
-              statThroughput.textContent = `${m.throughput_tokens_per_sec}`;
+              statTtft.textContent = `${Math.round(m.ttft_ms)} ms`;
+              statThroughput.textContent = `${m.throughput_tokens_per_sec.toFixed(1)} tok/s`;
               statLatency.textContent = `${(m.total_latency_ms / 1000).toFixed(2)} s`;
-              statItlAvg.textContent = `${m.inter_token_latency_avg_ms} ms`;
-              statItlPercentiles.textContent = `${m.inter_token_latency_p50_ms} / ${m.inter_token_latency_p95_ms}`;
-              statTokens.textContent = `${m.output_tokens} / ${m.thinking_tokens}`;
-              finishBadge.textContent = `finish_reason: ${m.finish_reason || "completed"}`;
-              thinkingTokenCount.textContent = m.thinking_tokens;
-              if (contentTokenCount)
-                contentTokenCount.textContent = m.content_tokens; // Exact final count
+              statItlAvg.textContent = `${m.inter_token_latency_avg_ms.toFixed(1)} ms`;
+              statItlPercentiles.textContent = `${m.inter_token_latency_p50_ms.toFixed(1)} / ${m.inter_token_latency_p95_ms.toFixed(1)} ms`;
+              if (statPromptTokens) {
+                statPromptTokens.textContent =
+                  m.prompt_tokens > 0 ? `${m.prompt_tokens} tok` : "--";
+                statPromptNote.textContent =
+                  m.cached_tokens > 0
+                    ? `Input tokens read · ${m.cached_tokens} from prefix cache`
+                    : "Input tokens the model read";
+              }
+              if (statOutputTokens)
+                statOutputTokens.textContent = `${m.output_tokens} tok`;
+              if (statThinkingTokens)
+                statThinkingTokens.textContent = `${m.thinking_tokens} tok`;
+              if (statThinkingNote)
+                statThinkingNote.textContent =
+                  m.reasoning_source === "usage"
+                    ? "Part of generated · reported by server"
+                    : "Part of generated · estimated from stream";
+              if (statContentTokens)
+                statContentTokens.textContent = `${m.content_tokens} tok`;
+              if (statContentNote)
+                statContentNote.textContent =
+                  m.reasoning_source === "usage"
+                    ? "Generated − reasoning"
+                    : "Generated − reasoning (reasoning estimated)";
+              if (statPrefill) {
+                statPrefill.textContent =
+                  m.prompt_tokens > 0
+                    ? `${Math.round(m.prefill_tokens_per_sec)} tok/s`
+                    : "--";
+                statPrefill.title = `Prompt read speed: ${m.prompt_tokens} prompt tokens processed in the ${Math.round(m.ttft_ms)} ms before the first output token`;
+              }
+              if (tokenSourceBadge) {
+                const estimated = m.token_source !== "usage";
+                tokenSourceBadge.classList.toggle("hidden", !estimated);
+                tokenSourceBadge.textContent = estimated
+                  ? "token counts estimated from stream chunks"
+                  : "";
+              }
+              // Server field names mean nothing to a reader; say what happened.
+              const stopLabels = {
+                stop: "Finished normally",
+                length: "Cut off at Max Tokens",
+                content_filter: "Blocked by content filter",
+                tool_calls: "Requested a tool call",
+              };
+              const reason = m.finish_reason || "stop";
+              finishBadge.textContent =
+                stopLabels[reason] || `Stopped: ${reason}`;
+            } else if (data.type === "status") {
+              runBtn.disabled = true;
+              if (data.phase === "measuring") {
+                // Warmup is over; the timed request is running.
+                btnText.textContent = "Measuring...";
+                if (runStatus) runStatus.textContent = "";
+              } else {
+                btnText.textContent = data.message;
+                if (runStatus) runStatus.textContent = data.message;
+              }
             } else if (data.type === "error") {
               responseOutput.textContent = `Error: ${data.message}`;
             }

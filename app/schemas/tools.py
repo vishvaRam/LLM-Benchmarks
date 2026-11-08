@@ -40,6 +40,7 @@ class ToolCallSampleResult(BaseModel):
     total_latency_ms: float
     throughput_tps: float
     output_tokens: int
+    prompt_tokens: int = 0
     thinking_trace: str | None = None
     raw_response: str
     status: str  # "correct" | "incorrect" | "error"

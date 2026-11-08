@@ -11,6 +11,12 @@ from app.schemas.benchmark import BenchmarkRequest
 from app.services.endpoint_store import EndpointStore
 from app.services.metrics import MetricsTracker
 from app.services.reasoning import build_reasoning_extra_body
+from app.services.usage import (
+    build_stream_options,
+    run_warmup,
+    usage_from_chunk,
+    usage_from_response,
+)
 
 
 def normalize_base_url(base_url: str) -> str:
@@ -247,8 +253,27 @@ class BenchmarkService:
             "max_tokens": req.parameters.max_tokens,
             "stream": req.parameters.stream,
         }
+        stream_options = build_stream_options(req.parameters)
+        if stream_options:
+            kwargs["stream_options"] = stream_options
         if extra_body:
             kwargs["extra_body"] = extra_body
+
+        if req.parameters.warmup_requests:
+            total_warmups = req.parameters.warmup_requests
+            pending: list[str] = []
+
+            async def report_warmup(done: int, total: int) -> None:
+                pending.append(
+                    f"data: {json.dumps({'type': 'status', 'phase': 'warmup', 'done': done, 'total': total, 'message': f'Warmup {done}/{total} — not measured'})}\n\n"
+                )
+
+            yield f"data: {json.dumps({'type': 'status', 'phase': 'warmup', 'done': 0, 'total': total_warmups, 'message': f'Warmup 0/{total_warmups} — not measured'})}\n\n"
+            await run_warmup(client, kwargs, total_warmups, report_warmup)
+            for message in pending:
+                yield message
+
+        yield f"data: {json.dumps({'type': 'status', 'phase': 'measuring', 'message': 'Measuring…'})}\n\n"
 
         start_time = time.perf_counter()
 
@@ -262,6 +287,9 @@ class BenchmarkService:
 
                 async for chunk in response_stream:
                     current_time = time.perf_counter()
+                    usage = usage_from_chunk(chunk)
+                    if usage:
+                        tracker.apply_usage(usage)
                     if not chunk.choices:
                         continue
 
@@ -361,8 +389,7 @@ class BenchmarkService:
                         ).strip()
 
                 if res.usage:
-                    tracker.output_tokens = res.usage.completion_tokens
-                    tracker.content_tokens = res.usage.completion_tokens
+                    tracker.apply_usage(usage_from_response(res))
 
                 if reasoning:
                     yield f"data: {json.dumps({'type': 'thinking', 'delta': reasoning})}\n\n"

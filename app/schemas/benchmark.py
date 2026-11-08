@@ -29,6 +29,13 @@ class BenchmarkParameters(BaseModel):
     max_tokens: int | None = 2048
     reasoning_effort: ReasoningEffort | None = None
     extra_body: dict | None = None
+    stream_options: dict | None = None
+    warmup_requests: int = Field(
+        default=0,
+        ge=0,
+        le=20,
+        description="Unmeasured requests sent before the timed run to absorb cold-start cost",
+    )
 
 
 class PromptPayload(BaseModel):
@@ -59,6 +66,11 @@ class BenchmarkMetrics(BaseModel):
     output_tokens: int
     thinking_tokens: int
     content_tokens: int
+    prompt_tokens: int = 0
+    cached_tokens: int = 0
+    prefill_tokens_per_sec: float = 0.0
+    token_source: str = "chunks"
+    reasoning_source: str = "chunks"
     finish_reason: str | None = None
 
 

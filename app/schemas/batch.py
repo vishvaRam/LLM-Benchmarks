@@ -27,11 +27,18 @@ class SampleResult(BaseModel):
     index: int
     prompt: str
     output: str
+    thinking_trace: str | None = None
     ttft_ms: float
     throughput_tokens_per_sec: float
     total_latency_ms: float
     output_tokens: int
     thinking_tokens: int
+    prompt_tokens: int = 0
+    cached_tokens: int = 0
+    reasoning_tokens: int = 0
+    token_source: str = "chunks"
+    finish_reason: str | None = None
+    note: str | None = None
     status: str  # "success" | "error"
     error_message: str | None = None
 
@@ -45,3 +52,9 @@ class BatchAggregateSummary(BaseModel):
     total_tokens_generated: int
     total_elapsed_sec: float
     overall_throughput_tok_per_sec: float
+    total_prompt_tokens: int = 0
+    total_cached_tokens: int = 0
+    p50_ttft_ms: float = 0.0
+    p95_ttft_ms: float = 0.0
+    warmup_requests: int = 0
+    empty_outputs: int = 0

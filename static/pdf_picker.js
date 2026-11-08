@@ -6,7 +6,14 @@
  * pages are sent in document order.
  */
 function createPdfPicker(opts) {
-  const { root, fileInput, endpoint, fileField = "file", accent = "emerald", onChange = () => {} } = opts;
+  const {
+    root,
+    fileInput,
+    endpoint,
+    fileField = "file",
+    accent = "emerald",
+    onChange = () => {},
+  } = opts;
 
   const grid = root.querySelector("[data-pdf-grid]");
   const status = root.querySelector("[data-pdf-status]");
@@ -107,7 +114,9 @@ function createPdfPicker(opts) {
       setSourceNote(file.name);
 
       renderGrid();
-      setStatus(`Rendered ${pages.length} page${pages.length === 1 ? "" : "s"} (${from}–${to}) at ${dpi} DPI.`);
+      setStatus(
+        `Rendered ${pages.length} page${pages.length === 1 ? "" : "s"} (${from}–${to}) at ${dpi} DPI.`,
+      );
       onChange(pages.slice());
     } catch (err) {
       if (token !== runToken) return;
@@ -219,7 +228,8 @@ function createPdfPicker(opts) {
 
     // The input also accepts plain images, which the host page handles itself.
     const isPdf =
-      picked.type === "application/pdf" || picked.name.toLowerCase().endsWith(".pdf");
+      picked.type === "application/pdf" ||
+      picked.name.toLowerCase().endsWith(".pdf");
     if (!isPdf) {
       root.classList.add("hidden");
       return;
@@ -339,7 +349,9 @@ function createPdfPicker(opts) {
   }
 
   function getChosenImages() {
-    return externalImages || pages.map((p) => thumbnails.get(p)).filter(Boolean);
+    return (
+      externalImages || pages.map((p) => thumbnails.get(p)).filter(Boolean)
+    );
   }
 
   function getChosenPages() {

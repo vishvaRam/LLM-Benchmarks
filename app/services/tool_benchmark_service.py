@@ -19,6 +19,7 @@ from app.schemas.tools import (
 from app.services.benchmark_service import normalize_base_url
 from app.services.endpoint_store import EndpointStore
 from app.services.reasoning import build_reasoning_extra_body
+from app.services.usage import run_warmup
 
 
 class ToolBenchmarkService:
@@ -305,6 +306,29 @@ class ToolBenchmarkService:
             default_headers=registered_ep.headers,
         )
 
+        if req.parameters.warmup_requests and scenarios:
+            yield f"data: {json.dumps({'type': 'status', 'message': f'Running {req.parameters.warmup_requests} warmup request(s), not measured...'})}\n\n"
+            first = scenarios[0]
+            warmup_extra: dict[str, Any] = build_reasoning_extra_body(
+                req.parameters,
+                enable_thinking=req.enable_thinking,
+                reasoning_effort=req.reasoning_effort,
+            )
+            warmup_extra["chat_template_kwargs"]["thinking"] = bool(
+                req.enable_thinking
+            )
+            warmup_kwargs: dict[str, Any] = {
+                "model": req.parameters.model,
+                "messages": [{"role": "user", "content": first["prompt"]}],
+                "tools": first["tools"],
+                "tool_choice": "auto",
+                "temperature": 0.0,
+                "max_tokens": req.parameters.max_tokens or 1024,
+                "stream": False,
+                "extra_body": warmup_extra,
+            }
+            await run_warmup(client, warmup_kwargs, req.parameters.warmup_requests)
+
         semaphore = asyncio.Semaphore(req.concurrency_limit)
         results: list[ToolCallSampleResult] = []
         start_time_all = time.perf_counter()
@@ -346,6 +370,7 @@ class ToolBenchmarkService:
                     model_extra = getattr(message, "model_extra", None) or {}
                     msg_dict = message.model_dump() if hasattr(message, "model_dump") else {}
                     output_tokens = res.usage.completion_tokens if res.usage else 0
+                    prompt_tokens = res.usage.prompt_tokens if res.usage else 0
                     tps = (output_tokens / (total_latency_ms / 1000.0)) if total_latency_ms > 0 else 0.0
 
                     called_tool = False
@@ -427,6 +452,7 @@ class ToolBenchmarkService:
                         total_latency_ms=round(total_latency_ms, 2),
                         throughput_tps=round(tps, 2),
                         output_tokens=output_tokens,
+                        prompt_tokens=prompt_tokens,
                         thinking_trace=thinking_trace.strip() if thinking_trace else None,
                         raw_response=serialized_raw,
                         status=status,

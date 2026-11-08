@@ -5,6 +5,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const concurrencyInput = document.getElementById("concurrencyInput");
   const maxTokens = document.getElementById("maxTokens");
   const thinkingToggle = document.getElementById("thinkingToggle");
+  const thinkingBudget = document.getElementById("thinkingBudget");
   const reasoningEffort = document.getElementById("reasoningEffort");
   const batchSystemPrompt = document.getElementById("batchSystemPrompt");
 
@@ -78,13 +79,39 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   // 2. Dataset Quick Presets
+  const PRESET_IDLE_CLASS =
+    "hf-preset text-[11px] bg-surface-700 hover:bg-surface-600 border border-surface-600 px-2 py-0.5 rounded text-indigo-300 transition";
+  const PRESET_ACTIVE_CLASS =
+    "hf-preset text-[11px] bg-indigo-600 hover:bg-indigo-500 border border-indigo-400 px-2 py-0.5 rounded text-white font-semibold shadow transition";
+
+  // Highlights the preset matching the current dataset fields, so it is clear
+  // which one is in effect and when the fields no longer match any of them.
+  function markActivePreset() {
+    document.querySelectorAll(".hf-preset").forEach((btn) => {
+      const isActive =
+        btn.dataset.ds === hfDataset.value.trim() &&
+        btn.dataset.cfg === hfConfig.value.trim() &&
+        btn.dataset.split === hfSplit.value.trim() &&
+        btn.dataset.col === hfColumn.value.trim();
+      btn.className = isActive ? PRESET_ACTIVE_CLASS : PRESET_IDLE_CLASS;
+      btn.setAttribute("aria-pressed", String(isActive));
+    });
+  }
+
   document.querySelectorAll(".hf-preset").forEach((btn) => {
     btn.onclick = () => {
       hfDataset.value = btn.dataset.ds;
       hfConfig.value = btn.dataset.cfg;
       hfSplit.value = btn.dataset.split;
       hfColumn.value = btn.dataset.col;
+      markActivePreset();
     };
+  });
+
+  // Editing the fields by hand clears or moves the highlight to match reality.
+  [hfDataset, hfConfig, hfSplit, hfColumn].forEach((el) => {
+    if (el) el.addEventListener("input", markActivePreset);
+    if (el) el.addEventListener("change", markActivePreset);
   });
 
   // 3. Run Batch Run
@@ -112,9 +139,15 @@ document.addEventListener("DOMContentLoaded", () => {
         model: model,
         stream: true,
         enable_thinking: thinkingToggle.checked,
+        thinking_budget_tokens: thinkingBudget?.value
+          ? parseInt(thinkingBudget.value)
+          : null,
         max_tokens: parseInt(maxTokens.value),
         temperature: 0.7,
         top_p: 0.95,
+        warmup_requests:
+          parseInt(document.getElementById("warmupRequests")?.value || "0") ||
+          0,
       },
       concurrency_limit: parseInt(concurrencyInput.value),
       dataset: {
@@ -167,17 +200,24 @@ document.addEventListener("DOMContentLoaded", () => {
               batchProgressCount.textContent = `${data.completed} / ${data.total}`;
               batchStatusText.textContent = `Processed sample ${res.index}`;
 
-              // Append Table Row
+              // Append Table Row. A thinking sample can spend its whole budget on
+              // reasoning and return no answer, so say that instead of showing a
+              // blank cell that looks like a failure.
+              const outputText = res.output || "";
+              const shown = outputText || res.error_message || "";
+              const cellBody = outputText
+                ? escapeHtml(outputText)
+                : `<span class="text-amber-400">${escapeHtml(res.note || "No output")}</span>`;
               const row = document.createElement("tr");
               row.className = "hover:bg-surface-700/50 transition";
               row.innerHTML = `
-                <td class="p-3 text-slate-400 font-bold">${res.index}</td>
-                <td class="p-3 text-slate-300 max-w-xs truncate" title="${escapeHtml(res.prompt)}">${escapeHtml(res.prompt)}</td>
-                <td class="p-3 text-slate-200 max-w-sm truncate" title="${escapeHtml(res.output || res.error_message)}">${escapeHtml(res.output || res.error_message)}</td>
-                <td class="p-3 text-emerald-400">${res.ttft_ms} ms</td>
-                <td class="p-3 text-sky-400">${res.throughput_tokens_per_sec}</td>
-                <td class="p-3 text-purple-300">${res.output_tokens}</td>
-                <td class="p-3"><span class="px-2 py-0.5 rounded text-[10px] ${res.status === "success" ? "bg-emerald-950 text-emerald-400 border border-emerald-800" : "bg-red-950 text-red-400 border border-red-800"}">${res.status}</span></td>
+                <td class="p-2.5 text-slate-400 font-bold">${res.index}</td>
+                <td class="p-2.5 text-slate-300 truncate" title="${escapeHtml(res.prompt)}">${escapeHtml(res.prompt)}</td>
+                <td class="p-2.5 text-slate-200 truncate" title="${escapeHtml(shown)}">${cellBody}${res.thinking_trace ? ' <span class="text-[9px] text-purple-400" title="This sample produced a reasoning trace">think</span>' : ""}</td>
+                <td class="p-2.5 text-emerald-400 text-right whitespace-nowrap">${res.ttft_ms} ms</td>
+                <td class="p-2.5 text-sky-400 text-right whitespace-nowrap">${res.throughput_tokens_per_sec}</td>
+                <td class="p-2.5 text-purple-300 text-right whitespace-nowrap" title="${res.token_source === "usage" ? "server-reported usage" : "estimated from stream chunks"}${res.reasoning_tokens ? ` · ${res.reasoning_tokens} reasoning` : ""}">${res.output_tokens}${res.token_source === "usage" ? "" : " ~"}</td>
+                <td class="p-2.5 text-center"><span class="px-2 py-0.5 rounded text-[10px] ${res.status === "success" ? "bg-emerald-950 text-emerald-400 border border-emerald-800" : "bg-red-950 text-red-400 border border-red-800"}">${res.status}</span></td>
               `;
               resultsTableBody.appendChild(row);
             } else if (data.type === "batch_finished") {
@@ -185,9 +225,21 @@ document.addEventListener("DOMContentLoaded", () => {
               batchStatusText.textContent = `Batch finished in ${s.total_elapsed_sec}s!`;
               summaryCards.classList.remove("hidden");
               aggTtft.textContent = `${s.avg_ttft_ms} ms`;
+              aggTtft.title = `p50 ${s.p50_ttft_ms} ms · p95 ${s.p95_ttft_ms} ms`;
               aggTps.textContent = `${s.avg_throughput_tok_per_sec} tok/s`;
               aggClusterTps.textContent = `${s.overall_throughput_tok_per_sec} tok/s`;
+              aggClusterTps.title =
+                `prompt ${s.total_prompt_tokens} tok · cached ${s.total_cached_tokens} tok` +
+                (s.warmup_requests
+                  ? ` · ${s.warmup_requests} warmup discarded`
+                  : "");
               aggCounts.textContent = `${s.successful_samples} / ${s.failed_samples}`;
+              aggCounts.title = s.empty_outputs
+                ? `${s.empty_outputs} sample(s) returned no answer — Max Tokens ran out during reasoning. Raise Max Tokens or set a Thinking Budget.`
+                : "successful / failed";
+              if (s.empty_outputs) {
+                batchStatusText.textContent += ` · ${s.empty_outputs} sample(s) had no answer (Max Tokens ran out during reasoning)`;
+              }
             } else if (data.type === "error") {
               alert(data.message);
               batchStatusText.textContent = `Error: ${data.message}`;
@@ -206,11 +258,18 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function escapeHtml(str) {
     if (!str) return "";
-    return str
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;");
+    return (
+      String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        // Quotes too: this output is used inside title="..." attributes, where a
+        // bare double quote would end the attribute and corrupt the cell.
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;")
+    );
   }
 
   initEndpoints();
+  markActivePreset();
 });

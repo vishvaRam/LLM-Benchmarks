@@ -5,12 +5,14 @@ import time
 from collections.abc import AsyncGenerator
 
 import httpx
+import numpy as np
 from openai import AsyncOpenAI
 
 from app.schemas.batch import BatchBenchmarkRequest, DatasetSourceConfig, SampleResult
 from app.services.benchmark_service import ThinkTagStreamParser, normalize_base_url
 from app.services.endpoint_store import EndpointStore
 from app.services.reasoning import build_reasoning_extra_body
+from app.services.usage import build_stream_options, run_warmup, usage_from_chunk
 
 
 class BatchService:
@@ -121,6 +123,32 @@ class BatchService:
             default_headers=registered_ep.headers,
         )
 
+        stream_options = build_stream_options(req.parameters)
+        if req.parameters.warmup_requests:
+            yield f"data: {json.dumps({'type': 'status', 'message': f'Running {req.parameters.warmup_requests} warmup request(s), not measured...'})}\n\n"
+            warmup_messages: list[dict] = []
+            if req.dataset.system_prompt:
+                warmup_messages.append(
+                    {"role": "system", "content": req.dataset.system_prompt}
+                )
+            warmup_messages.append({"role": "user", "content": prompts[0]})
+            warmup_kwargs: dict = {
+                "model": req.parameters.model,
+                "messages": warmup_messages,
+                "temperature": req.parameters.temperature,
+                "top_p": req.parameters.top_p,
+                "max_tokens": req.parameters.max_tokens,
+                "stream": True,
+            }
+            if stream_options:
+                warmup_kwargs["stream_options"] = stream_options
+            warmup_extra = build_reasoning_extra_body(
+                req.parameters, reasoning_effort=req.reasoning_effort
+            )
+            if warmup_extra:
+                warmup_kwargs["extra_body"] = warmup_extra
+            await run_warmup(client, warmup_kwargs, req.parameters.warmup_requests)
+
         semaphore = asyncio.Semaphore(req.concurrency_limit)
         results: list[SampleResult] = []
         start_time_all = time.perf_counter()
@@ -146,6 +174,8 @@ class BatchService:
                     "max_tokens": req.parameters.max_tokens,
                     "stream": True,
                 }
+                if stream_options:
+                    kwargs["stream_options"] = stream_options
                 if extra_body:
                     kwargs["extra_body"] = extra_body
 
@@ -155,15 +185,24 @@ class BatchService:
                 tokens_count = 0
                 thinking_count = 0
                 content_parts = []
+                thinking_parts = []
+                finish_reason: str | None = None
                 tag_parser = ThinkTagStreamParser()
+                usage: dict[str, int] | None = None
 
                 try:
                     stream = await client.chat.completions.create(**kwargs)
                     async for chunk in stream:
                         now = time.perf_counter()
+                        chunk_usage = usage_from_chunk(chunk)
+                        if chunk_usage:
+                            usage = chunk_usage
                         if not chunk.choices:
                             continue
-                        delta = chunk.choices[0].delta
+                        choice = chunk.choices[0]
+                        if choice.finish_reason:
+                            finish_reason = choice.finish_reason
+                        delta = choice.delta
                         r_chunk = (
                             getattr(delta, "reasoning_content", None)
                             or getattr(delta, "reasoning", None)
@@ -184,34 +223,57 @@ class BatchService:
 
                         if r_chunk:
                             thinking_count += 1
+                            thinking_parts.append(r_chunk)
                         if c_chunk:
                             for event_type, segment in tag_parser.process_chunk(
                                 c_chunk
                             ):
                                 if event_type == "thinking":
                                     thinking_count += 1
+                                    thinking_parts.append(segment)
                                 else:
                                     content_parts.append(segment)
 
                     for event_type, segment in tag_parser.flush():
                         if event_type == "thinking":
                             thinking_count += 1
+                            thinking_parts.append(segment)
                         else:
                             content_parts.append(segment)
 
                     total_latency_ms = (time.perf_counter() - t0) * 1000.0
                     decode_sec = max((total_latency_ms - ttft_ms) / 1000.0, 0.001)
-                    tps = (tokens_count - 1) / decode_sec if tokens_count > 1 else 0.0
+                    server_tokens = (usage or {}).get("completion_tokens", 0)
+                    measured_tokens = server_tokens or tokens_count
+                    tps = (measured_tokens - 1) / decode_sec if measured_tokens > 1 else 0.0
+
+                    output_text = "".join(content_parts)
+                    thinking_text = "".join(thinking_parts)
+                    # Reasoning shares the max_tokens budget with the answer, so a
+                    # thinking sample can hit the cap before producing any answer.
+                    truncated = finish_reason == "length"
+                    note = None
+                    if truncated and not output_text.strip():
+                        note = "Max Tokens ran out during reasoning; no answer was produced"
+                    elif truncated:
+                        note = "Max Tokens reached; the answer may be cut short"
 
                     return SampleResult(
                         index=idx,
                         prompt=prompt_text,
-                        output="".join(content_parts),
+                        output=output_text,
+                        thinking_trace=thinking_text or None,
                         ttft_ms=round(ttft_ms, 2),
                         throughput_tokens_per_sec=round(tps, 2),
                         total_latency_ms=round(total_latency_ms, 2),
-                        output_tokens=tokens_count,
-                        thinking_tokens=thinking_count,
+                        output_tokens=measured_tokens,
+                        thinking_tokens=min(thinking_count, measured_tokens),
+                        prompt_tokens=(usage or {}).get("prompt_tokens", 0),
+                        cached_tokens=(usage or {}).get("cached_tokens", 0),
+                        reasoning_tokens=(usage or {}).get("reasoning_tokens", 0),
+                        token_source="usage" if server_tokens else "chunks",
+                        finish_reason=finish_reason,
+                        note=note,
                         status="success",
                     )
                 except Exception as ex:
@@ -252,6 +314,11 @@ class BatchService:
         )
         total_tokens = sum(r.output_tokens for r in successful)
         overall_throughput = total_tokens / total_elapsed if total_elapsed > 0 else 0.0
+        ttfts = [r.ttft_ms for r in successful]
+        # Samples whose whole max_tokens budget went to reasoning and produced no answer.
+        empty_outputs = sum(
+            1 for r in successful if not (r.output or "").strip()
+        )
 
         summary = {
             "total_samples": len(prompts),
@@ -262,6 +329,12 @@ class BatchService:
             "total_tokens_generated": total_tokens,
             "total_elapsed_sec": round(total_elapsed, 2),
             "overall_throughput_tok_per_sec": round(overall_throughput, 2),
+            "total_prompt_tokens": sum(r.prompt_tokens for r in successful),
+            "total_cached_tokens": sum(r.cached_tokens for r in successful),
+            "p50_ttft_ms": round(float(np.percentile(ttfts, 50)), 2) if ttfts else 0.0,
+            "p95_ttft_ms": round(float(np.percentile(ttfts, 95)), 2) if ttfts else 0.0,
+            "warmup_requests": req.parameters.warmup_requests,
+            "empty_outputs": empty_outputs,
         }
 
         yield f"data: {json.dumps({'type': 'batch_finished', 'summary': summary})}\n\n"
